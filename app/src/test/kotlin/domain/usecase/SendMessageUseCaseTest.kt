@@ -5,6 +5,10 @@ import domain.model.Message
 import domain.model.Role
 import domain.model.identity.MessageId
 import domain.provider.ProviderFailure
+import domain.provider.MentorProvider
+import domain.provider.MentorResponse
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.async
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -34,6 +38,37 @@ class SendMessageUseCaseTest {
         val provider = ControlledMentorProvider()
         val settings = InMemorySettingsRepository()
         val failure = runCatching { SendMessageUseCase(provider, settings)(history) }.exceptionOrNull()
+        assertTrue(failure is ProviderFailure.Authentication)
+        assertTrue(provider.requests.isEmpty())
+    }
+    @Test fun forwardsStreamingEventsAndReadsKeyOnCollection() = runTest {
+        val settings = InMemorySettingsRepository()
+        val provider = object : MentorProvider {
+            override suspend fun generateReply(history: List<Message>, apiKey: String): String = error("Wrong operation")
+            override fun generateResponse(history: List<Message>, apiKey: String) = flow {
+                assertEquals(this@SendMessageUseCaseTest.history, history)
+                assertEquals("new-key", apiKey)
+                emit(MentorResponse.ContentUpdated("A"))
+                emit(MentorResponse.Completed("Answer"))
+            }
+        }
+        val response = SendMessageUseCase(provider, settings).generateResponse(history)
+        settings.saveApiKey("new-key")
+        assertEquals(listOf(MentorResponse.ContentUpdated("A"), MentorResponse.Completed("Answer")), response.toList())
+    }
+
+    @Test fun flowSupportsCompleteProvider() = runTest {
+        val settings = InMemorySettingsRepository()
+        settings.saveApiKey("key")
+        val provider = object : MentorProvider {
+            override suspend fun generateReply(history: List<Message>, apiKey: String) = "Answer"
+        }
+        assertEquals(listOf(MentorResponse.Completed("Answer")), SendMessageUseCase(provider, settings).generateResponse(history).toList())
+    }
+
+    @Test fun flowMissingKeyNeverContactsProvider() = runTest {
+        val provider = ControlledMentorProvider()
+        val failure = runCatching { SendMessageUseCase(provider, InMemorySettingsRepository()).generateResponse(history).toList() }.exceptionOrNull()
         assertTrue(failure is ProviderFailure.Authentication)
         assertTrue(provider.requests.isEmpty())
     }

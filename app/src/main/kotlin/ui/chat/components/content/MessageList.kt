@@ -13,6 +13,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -28,6 +29,7 @@ import ui.chat.ActiveChatUiState
 import ui.chat.components.feedback.ThinkingIndicator
 import ui.chat.components.message.EditMessageView
 import ui.chat.components.message.MessageBubble
+import ui.chat.components.message.StreamingMessageContent
 import ui.chat.model.ChatMessageRole
 import ui.chat.model.ChatRequestState
 import ui.chat.model.MessageEditState
@@ -37,7 +39,7 @@ import ui.chat.model.MessageEditState
 fun MessageList(
     state: ActiveChatUiState,
     onAction: (ActiveChatAction) -> Unit,
-        onCopyText: (String) -> Unit,
+    onCopyText: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val listState = rememberLazyListState()
@@ -46,6 +48,12 @@ fun MessageList(
         derivedStateOf {
             val total = listState.layoutInfo.totalItemsCount
             total > 0 && (listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: -1) < total - 1
+        }
+    }
+    LaunchedEffect(state.messages.size, state.isGenerating, state.streamingText) {
+        if (state.isGenerating && !hasOlderContent && !listState.isScrollInProgress) {
+            // Scroll the temporary item to its end, including long responses.
+            listState.scrollToItem(state.messages.size, Int.MAX_VALUE)
         }
     }
     Box(modifier = modifier.fillMaxSize()) {
@@ -76,7 +84,13 @@ fun MessageList(
                 }
             }
             if (state.requestState is ChatRequestState.Generating) {
-                item { ThinkingIndicator() }
+                item(key = "streaming-response") {
+                    if (state.streamingText.isEmpty()) {
+                        ThinkingIndicator()
+                    } else {
+                        StreamingMessageContent(text = state.streamingText)
+                    }
+                }
             }
         }
         if (hasOlderContent) {

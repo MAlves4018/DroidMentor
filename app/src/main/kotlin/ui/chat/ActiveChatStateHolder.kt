@@ -61,8 +61,13 @@ class ActiveChatStateHolder(
         state = state.copy(providerConfigured = configured)
     }
 
+    fun updateStreamingText(text: String) {
+        if (!state.isGenerating) return
+        state = state.copy(streamingText = text)
+    }
+
     fun setRequestState(requestState: ChatRequestState) {
-        state = state.copy(requestState = requestState)
+        state = state.copy(requestState = requestState, streamingText = "")
     }
 
     internal fun reconcileConversation(persisted: Conversation) {
@@ -103,7 +108,8 @@ class ActiveChatStateHolder(
             conversation = updated
 
             state = state.copy(
-                messages = updated.toChatMessagesUi()
+                messages = updated.toChatMessagesUi(),
+                streamingText = "",
             )
 
             return true

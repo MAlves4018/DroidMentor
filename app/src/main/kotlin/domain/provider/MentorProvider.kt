@@ -1,3 +1,4 @@
+
 package domain.provider
 
 import domain.model.Message
@@ -18,9 +19,6 @@ interface MentorProvider {
     /**
      * Generates a complete mentor response.
      *
-     * This is the existing non-streaming contract,
-     * retained for compatibility.
-     *
      * Failures are reported through ProviderFailure.
      */
     suspend fun generateReply(
@@ -34,8 +32,8 @@ interface MentorProvider {
      * The default implementation adapts the existing
      * non-streaming method into a Flow.
      *
-     * Future streaming providers can override this
-     * method without changing the Active Chat contract.
+     * Streaming providers override this method to
+     * emit progressive response updates.
      *
      * ProviderFailure exceptions propagate to the caller.
      * Coroutine cancellation must also propagate.

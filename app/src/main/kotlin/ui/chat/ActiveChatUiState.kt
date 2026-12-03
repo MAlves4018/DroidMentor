@@ -24,6 +24,7 @@ data class ActiveChatUiState(
     val providerConfigured: Boolean = true,
     val reasoningLevel: ReasoningLevelUi = ReasoningLevelUi.AUTO,
     val supportedReasoningLevels: Set<ReasoningLevelUi> = emptySet(),
+    val streamingText: String = "",
 ) {
     val isGenerating: Boolean
         get() = requestState is ChatRequestState.Generating
@@ -31,8 +32,8 @@ data class ActiveChatUiState(
     val canSend: Boolean
         get() =
             (draft.isNotBlank() || attachmentDraft != null) &&
-                isOnline &&
-                providerConfigured &&
-                !isGenerating &&
-                editState is MessageEditState.None
+                    isOnline &&
+                    providerConfigured &&
+                    !isGenerating &&
+                    editState is MessageEditState.None
 }

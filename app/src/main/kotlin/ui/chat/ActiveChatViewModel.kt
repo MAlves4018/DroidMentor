@@ -6,6 +6,7 @@ import domain.model.Conversation
 import domain.model.Role
 import domain.model.identity.ConversationId
 import domain.model.identity.MessageId
+import domain.provider.MentorResponse
 import domain.provider.ProviderFailure
 import domain.provider.GeminiApiErrorCategory
 import platform.connectivity.ConnectivityObserver
@@ -353,7 +354,30 @@ class ActiveChatViewModel(
                 }
 
                 providerCallInProgress = true
-                val reply = sendMessageUseCase(history)
+                var completedText: String? = null
+
+                sendMessageUseCase.generateResponse(history).collect { event ->
+                    if (!currentCoroutineContext().isActive || version != requestVersion) {
+                        throw CancellationException("Obsolete mentor request")
+                    }
+                    if (repository.find(conversationId)?.messages != history ||
+                        stateHolder.currentConversation.messages != history
+                    ) {
+                        discardObsoleteRequest()
+                        throw CancellationException("Conversation changed")
+                    }
+                    if (completedText != null) throw ProviderFailure.Protocol()
+
+                    when (event) {
+                        is MentorResponse.ContentUpdated ->
+                            stateHolder.updateStreamingText(event.text)
+                        is MentorResponse.Completed ->
+                            completedText = event.text
+                    }
+                }
+
+                val reply = completedText?.takeIf { it.isNotBlank() }
+                    ?: throw ProviderFailure.Protocol()
                 providerCallInProgress = false
 
                 // Cancellation/version mismatch is owned by Stop or ViewModel teardown.

@@ -2,14 +2,15 @@ package isel.dei.pdm.droidmentor
 
 import android.app.Application
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import androidx.room.Room
 import data.remote.gemini.GeminiHttpClientFactory
 import data.remote.gemini.GeminiMentorProvider
+import data.remote.gemini.GeminiStreamingMentorProvider
 import data.settings.DataStoreSettingsRepository
-import domain.provider.MentorProvider
-import domain.repository.ConversationRepository
-import androidx.room.Room
 import data.local.room.DroidMentorDatabase
 import data.repository.RoomConversationRepository
+import domain.provider.MentorProvider
+import domain.repository.ConversationRepository
 import domain.repository.SettingsRepository
 import platform.connectivity.AndroidConnectivityChecker
 import platform.connectivity.AndroidConnectivityObserver
@@ -32,10 +33,16 @@ class DroidMentorApplication : Application() {
         RoomConversationRepository(database)
     }
 
-    // Single DataStore per file. noBackupFilesDir excludes the key from Android backups.
+    // Single DataStore per file.
+    // noBackupFilesDir excludes the key from Android backups.
     private val keyStore by lazy {
         PreferenceDataStoreFactory.create(
-            produceFile = { File(noBackupFilesDir, "droidmentor_gemini.preferences_pb") },
+            produceFile = {
+                File(
+                    noBackupFilesDir,
+                    "droidmentor_gemini.preferences_pb"
+                )
+            },
         )
     }
 
@@ -48,17 +55,33 @@ class DroidMentorApplication : Application() {
     }
 
     val connectivityObserver: ConnectivityObserver by lazy {
-        AndroidConnectivityObserver(this, connectivityChecker)
+        AndroidConnectivityObserver(
+            this,
+            connectivityChecker
+        )
     }
 
     private val geminiHttpClient by lazy {
         GeminiHttpClientFactory.create()
     }
 
-    val mentor: MentorProvider by lazy {
+    // Non-streaming provider.
+    val completeMentor: MentorProvider by lazy {
         GeminiMentorProvider(
             client = geminiHttpClient,
             connectivityChecker = connectivityChecker,
         )
     }
+
+    // Streaming provider.
+    val streamingMentor: MentorProvider by lazy {
+        GeminiStreamingMentorProvider(
+            client = geminiHttpClient,
+            connectivityChecker = connectivityChecker,
+        )
+    }
+
+    // Default provider used by the application.
+    val mentor: MentorProvider
+        get() = streamingMentor
 }
