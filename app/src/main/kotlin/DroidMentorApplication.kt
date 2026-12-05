@@ -8,6 +8,8 @@ import data.remote.gemini.GeminiMentorProvider
 import data.remote.gemini.GeminiStreamingMentorProvider
 import data.settings.DataStoreSettingsRepository
 import data.local.room.DroidMentorDatabase
+import data.local.room.BRANCHING_MIGRATION
+import data.local.room.INDEPENDENT_BRANCHES_MIGRATION
 import data.repository.RoomConversationRepository
 import domain.provider.MentorProvider
 import domain.repository.ConversationRepository
@@ -26,7 +28,7 @@ class DroidMentorApplication : Application() {
             applicationContext,
             DroidMentorDatabase::class.java,
             DroidMentorDatabase.DATABASE_NAME
-        ).build()
+        ).addMigrations(BRANCHING_MIGRATION, INDEPENDENT_BRANCHES_MIGRATION).build()
     }
 
     val conversations: ConversationRepository by lazy {

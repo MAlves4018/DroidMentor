@@ -25,6 +25,8 @@ data class ActiveChatUiState(
     val reasoningLevel: ReasoningLevelUi = ReasoningLevelUi.AUTO,
     val supportedReasoningLevels: Set<ReasoningLevelUi> = emptySet(),
     val streamingText: String = "",
+    val branchingEnabled: Boolean = false,
+    val changingBranch: Boolean = false,
 ) {
     val isGenerating: Boolean
         get() = requestState is ChatRequestState.Generating
@@ -34,6 +36,6 @@ data class ActiveChatUiState(
             (draft.isNotBlank() || attachmentDraft != null) &&
                     isOnline &&
                     providerConfigured &&
-                    !isGenerating &&
+                    !isGenerating && !changingBranch &&
                     editState is MessageEditState.None
 }

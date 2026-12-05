@@ -1,5 +1,6 @@
 package data.local.room
 
+import domain.branching.BranchNode
 import domain.model.Conversation
 import domain.model.Message
 import domain.model.Role
@@ -16,13 +17,7 @@ fun MessageEntity.toDomain(): Message =
         sequence = sequence
     )
 
-fun ConversationWithMessages.toDomain(): Conversation =
-    Conversation(
-        id = ConversationId(conversation.id),
-        messages = messages
-            .sortedBy { it.sequence }
-            .map { it.toDomain() }
-    )
+internal fun MessageEntity.toBranchNode() = BranchNode(toDomain(), parentId?.let(::MessageId), ConversationId(conversationId))
 
 // Domain -> Room
 
@@ -35,7 +30,9 @@ fun Conversation.toEntity(
         id = id.value,
         createdAtMillis = createdAtMillis,
         updatedAtMillis = updatedAtMillis,
-        isActive = isActive
+        isActive = isActive,
+        branchTitle = branchTitle,
+        activeHeadId = messages.lastOrNull()?.id?.value
     )
 
 fun Message.toEntity(

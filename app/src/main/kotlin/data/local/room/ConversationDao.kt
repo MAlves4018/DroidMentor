@@ -10,14 +10,18 @@ interface ConversationDao {
 
     @Query("""
         SELECT * FROM conversations
+        WHERE isDeleted = 0
         ORDER BY updatedAtMillis DESC, id ASC
     """)
     fun observeAll(): Flow<List<ConversationEntity>>
 
-    @Query("SELECT * FROM conversations WHERE id = :id LIMIT 1")
+    @Query("SELECT * FROM conversations")
+    suspend fun findAllIncludingDeleted(): List<ConversationEntity>
+
+    @Query("SELECT * FROM conversations WHERE id = :id AND isDeleted = 0 LIMIT 1")
     suspend fun findById(id: String): ConversationEntity?
 
-    @Query("SELECT * FROM conversations WHERE isActive = 1 LIMIT 1")
+    @Query("SELECT * FROM conversations WHERE isActive = 1 AND isDeleted = 0 LIMIT 1")
     suspend fun findActive(): ConversationEntity?
 
     @Upsert
@@ -26,7 +30,7 @@ interface ConversationDao {
     @Query("UPDATE conversations SET isActive = 0 WHERE isActive = 1")
     suspend fun clearActive()
 
-    @Query("UPDATE conversations SET isActive = 1 WHERE id = :id")
+    @Query("UPDATE conversations SET isActive = 1 WHERE id = :id AND isDeleted = 0")
     suspend fun setActive(id: String): Int
 
     @Query("""
@@ -36,6 +40,7 @@ interface ConversationDao {
     """)
     suspend fun updateTimestamp(id: String, timestamp: Long): Int
 
-    @Query("DELETE FROM conversations WHERE id = :id")
+    // Never cascade-delete rows still used by a visible conversation.
+    @Query("DELETE FROM conversations WHERE id = :id AND isDeleted = 1 AND NOT EXISTS (SELECT 1 FROM messages WHERE conversationId = :id)")
     suspend fun deleteById(id: String): Int
 }

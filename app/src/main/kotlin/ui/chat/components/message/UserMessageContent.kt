@@ -30,6 +30,7 @@ fun UserMessageContent(
     onCopy: () -> Unit,
     onEdit: () -> Unit,
     modifier: Modifier = Modifier,
+    onBranch: (() -> Unit)? = null,
 ) {
     val bubbleShape = RoundedCornerShape(
         topStart = DroidMentorUiTokens.MessageRadius,
@@ -86,6 +87,7 @@ fun UserMessageContent(
             canEdit = canEdit,
             onCopy = onCopy,
             onEdit = onEdit,
+            onBranch = onBranch,
         )
     }
 }

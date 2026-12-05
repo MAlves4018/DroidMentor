@@ -34,5 +34,6 @@ data class MessageEntity(
 
     val sequence: Long,
 
-    val createdAtMillis: Long
+    val createdAtMillis: Long,
+    val parentId: String? = null,
 )

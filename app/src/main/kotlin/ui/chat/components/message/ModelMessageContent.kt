@@ -1,6 +1,7 @@
 package ui.chat.components.message
 
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
@@ -20,6 +21,7 @@ fun ModelMessageContent(
     message: ChatMessageUi,
     onCopyText: (String) -> Unit,
     modifier: Modifier = Modifier,
+    onBranch: (() -> Unit)? = null,
 ) {
     Column(
         modifier = modifier
@@ -32,11 +34,11 @@ fun ModelMessageContent(
             modifier = Modifier.fillMaxWidth(),
         )
 
-        TextButton(onClick = { onCopyText(message.content) }) {
-            Text(
-                text = "Copy",
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+        Row {
+            TextButton(onClick = { onCopyText(message.content) }) {
+                Text("Copy", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            if (onBranch != null) TextButton(onClick = onBranch) { Text("Branch") }
         }
     }
 }

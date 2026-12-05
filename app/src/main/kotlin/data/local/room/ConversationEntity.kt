@@ -1,5 +1,6 @@
 package data.local.room
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
@@ -19,6 +20,9 @@ data class ConversationEntity(
 
     val updatedAtMillis: Long,
 
-    val isActive: Boolean = false
+    val isActive: Boolean = false,
+    val activeHeadId: String? = null,
+    val branchTitle: String? = null,
+    @ColumnInfo(defaultValue = "0") val isDeleted: Boolean = false,
 )
 
