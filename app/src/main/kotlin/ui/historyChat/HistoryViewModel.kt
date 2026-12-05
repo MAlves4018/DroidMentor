@@ -27,8 +27,7 @@ class HistoryViewModel(private val repository: ConversationRepository) : ViewMod
             val summaries = conversations.map { conversation ->
                 ConversationSummary(
                     id = conversation.id.value,
-                    title = conversation.messages.firstOrNull()?.content?.take(40)
-                        ?: "New conversation",
+                    title = conversation.title,
                     lastActivity = if (activeId == conversation.id) "Active" else "Saved",
                 )
                         }
@@ -83,8 +82,7 @@ class HistoryViewModel(private val repository: ConversationRepository) : ViewMod
                         _uiState.value = _uiState.value.copy(
                             pendingDeletion = ConversationSummary(
                                 id = conversation.id.value,
-                                title = conversation.messages.firstOrNull()?.content?.take(40)
-                                    ?: "New conversation",
+                                title = conversation.title,
                                 lastActivity = "",
                             ),
                         )

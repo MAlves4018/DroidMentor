@@ -13,6 +13,7 @@ fun MessageBubble(
     onCopyText: (String) -> Unit,
     onEdit: () -> Unit,
     modifier: Modifier = Modifier,
+    onBranch: (() -> Unit)? = null,
 ) {
     when (message.role) {
         ChatMessageRole.USER -> UserMessageContent(
@@ -20,6 +21,7 @@ fun MessageBubble(
             canEdit = canEdit,
             onCopy = { onCopyText(message.content) },
             onEdit = onEdit,
+            onBranch = onBranch,
             modifier = modifier,
         )
 
@@ -27,6 +29,7 @@ fun MessageBubble(
             message = message,
             onCopyText = onCopyText,
             modifier = modifier,
+            onBranch = onBranch,
         )
     }
 }

@@ -20,7 +20,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import ui.chat.ActiveChatTestTags
 
-/** Contextual copy/edit actions for a user turn. Branch controls remain a W9 concern. */
+/** Contextual actions for a user turn. */
 @Composable
 fun MessageActionsMenu(
     messageId: String,
@@ -28,6 +28,7 @@ fun MessageActionsMenu(
     onCopy: () -> Unit,
     onEdit: () -> Unit,
     modifier: Modifier = Modifier,
+    onBranch: (() -> Unit)? = null,
 ) {
     var expanded by remember { mutableStateOf(false) }
 
@@ -66,7 +67,12 @@ fun MessageActionsMenu(
                     },
                 )
             }
-
+            if (onBranch != null) {
+                DropdownMenuItem(text = { Text("Branch") }, onClick = {
+                    expanded = false
+                    onBranch()
+                })
+            }
         }
     }
 }

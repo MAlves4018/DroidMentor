@@ -111,6 +111,8 @@ class DroidMentorNavigator(
             NavigationAction.OpenHistory -> openHistory()
 
             is NavigationAction.OpenConversation -> {
+                if (action.fromConversationId != null &&
+                    currentDestination != DroidMentorDestination.ActiveChat(action.fromConversationId)) return
                 closeHistory()
 
                 if (!repository.activate(action.conversationId)) {

@@ -41,6 +41,14 @@ fun RequestFeedback(
             modifier = feedbackModifier,
         )
 
+        state.requestState is ChatRequestState.AwaitingReply -> InlineNotice(
+            title = "Branch ready",
+            message = "Generate a reply to the last question in this branch.",
+            actionLabel = "Generate reply",
+            onAction = onRetry,
+            modifier = feedbackModifier,
+        )
+
         state.requestState is ChatRequestState.Stopped -> InlineNotice(
             title = "Response stopped",
             message = "You can change the prompt or send another message.",

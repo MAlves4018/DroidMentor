@@ -27,6 +27,7 @@ fun ActiveChatNavigation(
             onNavigate(NavigationAction.OpenSettings)
         },
 
-        onCopyText = onCopyText
+        onCopyText = onCopyText,
+        onOpenBranch = { onNavigate(NavigationAction.OpenConversation(it, fromConversationId = conversationId)) }
     )
 }

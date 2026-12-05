@@ -8,7 +8,7 @@ import androidx.room.RoomDatabase
         ConversationEntity::class,
         MessageEntity::class
     ],
-    version = 1,
+    version = 3,
     exportSchema = true
 )
 abstract class DroidMentorDatabase : RoomDatabase() {

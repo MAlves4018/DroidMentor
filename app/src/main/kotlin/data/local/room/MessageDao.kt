@@ -7,6 +7,9 @@ import androidx.room.Upsert
 @Dao
 interface MessageDao {
 
+    @Query("SELECT * FROM messages")
+    suspend fun findAll(): List<MessageEntity>
+
     // Check message ownership in batches for older SQLite versions.
     @Query("""
         SELECT COUNT(*) FROM messages
@@ -17,6 +20,7 @@ interface MessageDao {
         messageIds: List<String>
     ): Int
 
+    // Physical ownership only; the visible conversation may also include inherited rows.
     @Query("""
         SELECT * FROM messages
         WHERE conversationId = :conversationId
@@ -51,6 +55,9 @@ interface MessageDao {
         messageId: String,
         newContent: String
     ): Int
+
+    @Query("DELETE FROM messages WHERE conversationId = :conversationId AND id IN (:ids)")
+    suspend fun deleteIds(conversationId: String, ids: List<String>)
 
     @Upsert
     suspend fun upsertAll(
