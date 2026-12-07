@@ -31,6 +31,7 @@ import ui.chat.model.ChatErrorKind
 import ui.chat.model.ChatErrorDetails
 import ui.chat.model.ConnectivityNotice
 import ui.chat.model.ChatRequestState
+import ui.chat.model.MessageEditState
 
 class ActiveChatViewModel(
     val conversationId: ConversationId,
@@ -43,7 +44,7 @@ class ActiveChatViewModel(
         attachmentsEnabled = false,
         isOnline = connectivityObserver.isOnline.value,
     ),
-    newMessageId: () -> MessageId = {
+    private val newMessageId: () -> MessageId = {
         MessageId(UUID.randomUUID().toString())
     },
 ) : ViewModel() {
@@ -55,10 +56,11 @@ class ActiveChatViewModel(
         ) {
             "Cannot open unknown or deleted conversation: ${conversationId.value}"
         },
-        initialUiState = initialUiState,
+        initialUiState = initialUiState.copy(branchingEnabled = repository.supportsBranching),
         onConversationChanged = ::persistConversation,
         onRewriteRequested = ::rewritePersistedMessage,
         newMessageId = newMessageId,
+        nextSequence = repository::nextSequence,
     )
 
     val uiState: StateFlow<ActiveChatUiState> = stateHolder.uiState
@@ -69,7 +71,10 @@ class ActiveChatViewModel(
     private var requestJob: Job? = null
     private var saveJob: Job? = null
     private var requestVersion = 0L
-    private var pendingUserId: MessageId? = null
+    private var pendingUserId: MessageId? = stateHolder.currentConversation.takeIf { it.branchTitle != null }
+        ?.messages?.lastOrNull()?.takeIf { it.role == Role.USER }?.id
+    private val branchNavigation = MutableSharedFlow<ConversationId>(extraBufferCapacity = 1)
+    val openedBranches = branchNavigation.asSharedFlow()
 
     private suspend fun persistConversation(updated: Conversation) {
         try {
@@ -106,7 +111,11 @@ class ActiveChatViewModel(
                 repository.find(conversationId)
             }
 
-            if (persisted == expected) {
+            // Copy-on-write may allocate a new ID/sequence for an inherited message.
+            if (persisted == expected || (persisted != null &&
+                    persisted.branchTitle == expected.branchTitle &&
+                    persisted.messages.dropLast(1) == expected.messages.dropLast(1) &&
+                    persisted.messages.lastOrNull()?.let { it.role == Role.USER && it.content == expected.messages.last().content } == true)) {
                 return persisted
             }
 
@@ -115,6 +124,7 @@ class ActiveChatViewModel(
     }
 
     init {
+        if (pendingUserId != null) stateHolder.setRequestState(ChatRequestState.AwaitingReply)
         viewModelScope.launch {
             var receivedInitial = false
             connectivityObserver.isOnline.collect { online ->
@@ -134,7 +144,9 @@ class ActiveChatViewModel(
     }
 
     fun onAction(action: ActiveChatAction) {
+        if (uiState.value.changingBranch && action !is ActiveChatAction.DraftChanged) return
         when (action) {
+            is ActiveChatAction.BranchMessageClicked -> createBranch(action.messageId)
             ActiveChatAction.SendClicked -> send()
 
             ActiveChatAction.CheckConnectivityClicked -> checkConnectivity()
@@ -192,6 +204,29 @@ class ActiveChatViewModel(
                 ) {
                     stateHolder.onAction(action)
                 }
+            }
+        }
+    }
+
+    private fun createBranch(messageId: String) {
+        val state = uiState.value
+        if (!state.branchingEnabled || state.isGenerating || state.changingBranch ||
+            state.editState !is MessageEditState.None || stateHolder.isPersisting ||
+            saveJob?.isActive == true || requestJob?.isCompleted == false) return
+        val expected = stateHolder.currentConversation
+        stateHolder.setChangingBranch(true)
+        saveJob = viewModelScope.launch(start = CoroutineStart.UNDISPATCHED) {
+            try {
+                val branch = repository.branchFrom(expected, MessageId(messageId))
+                branchNavigation.tryEmit(branch.id)
+            } catch (e: CancellationException) {
+                // A local transaction may already have committed; refresh history, never replay navigation.
+                withContext(NonCancellable) { repository.initialize() }
+                throw e
+            } catch (_: Exception) {
+                stateHolder.setRequestState(ChatRequestState.Error(ChatErrorKind.LOCAL_STORAGE))
+            } finally {
+                stateHolder.setChangingBranch(false)
             }
         }
     }
@@ -254,13 +289,16 @@ class ActiveChatViewModel(
             return
         }
         if (
+            stateHolder.isPersisting ||
+            uiState.value.editState !is MessageEditState.None ||
             saveJob?.isActive == true ||
             requestJob?.isCompleted == false
         ) return
 
         if (
             uiState.value.requestState !is ChatRequestState.Error &&
-            uiState.value.requestState !is ChatRequestState.Stopped
+            uiState.value.requestState !is ChatRequestState.Stopped &&
+            uiState.value.requestState !is ChatRequestState.AwaitingReply
         ) return
 
         val id = pendingUserId ?: return

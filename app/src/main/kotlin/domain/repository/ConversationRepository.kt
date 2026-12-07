@@ -14,6 +14,13 @@ interface ConversationRepository {
 
     fun find(id: ConversationId): Conversation?
 
+    val supportsBranching: Boolean get() = false
+    // A retained owned message can have a sequence beyond the visible head.
+    fun nextSequence(conversation: Conversation): Long = conversation.nextSequence
+
+    suspend fun branchFrom(expected: Conversation, target: MessageId): Conversation =
+        error("Branching is not supported by this repository")
+
     suspend fun create(): Conversation
 
     suspend fun activate(id: ConversationId): Boolean

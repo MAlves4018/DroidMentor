@@ -6,6 +6,7 @@ import domain.model.identity.MessageId
 data class Conversation(
     val id: ConversationId,
     val messages: List<Message> = emptyList(),
+    val branchTitle: String? = null,
 ) {
     init {
         require(messages.map { it.id }.distinct().size == messages.size) {
@@ -19,6 +20,8 @@ data class Conversation(
             "Conversation messages must have a strictly increasing deterministic sequence."
         }
     }
+
+    val title: String get() = branchTitle ?: messages.firstOrNull()?.content?.take(40) ?: "New conversation"
 
     val nextSequence: Long
         get() = (messages.lastOrNull()?.sequence ?: -1L) + 1L

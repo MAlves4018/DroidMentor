@@ -26,6 +26,7 @@ class ActiveChatStateHolder(
     },
     private val onRewriteRequested:
     (suspend (MessageId, String) -> Conversation)? = null,
+    private val nextSequence: (Conversation) -> Long = { it.nextSequence },
 ) {
     init {
         require(initialConversation.id == conversationId) {
@@ -35,7 +36,8 @@ class ActiveChatStateHolder(
 
     private var conversation: Conversation = initialConversation
 
-    private var isPersisting = false
+    internal var isPersisting = false
+        private set
     private var draftRevision = 0L
 
     private val mutableUiState = MutableStateFlow(
@@ -80,6 +82,10 @@ class ActiveChatStateHolder(
         )
     }
 
+    internal fun setChangingBranch(changing: Boolean) {
+        state = state.copy(changingBranch = changing)
+    }
+
     suspend fun appendModelReply(text: String): Boolean {
         val content = text.trim()
 
@@ -95,7 +101,7 @@ class ActiveChatStateHolder(
             id = newMessageId(),
             role = Role.MODEL,
             content = content,
-            sequence = conversation.nextSequence,
+            sequence = nextSequence(conversation),
         )
 
         val updated = conversation.append(message)
@@ -175,6 +181,7 @@ class ActiveChatStateHolder(
                 )
             }
 
+            is ActiveChatAction.BranchMessageClicked,
             ActiveChatAction.StopClicked,
             ActiveChatAction.AddAttachmentClicked,
             ActiveChatAction.CheckConnectivityClicked,
@@ -195,7 +202,7 @@ class ActiveChatStateHolder(
             id = newMessageId(),
             role = Role.USER,
             content = content,
-            sequence = conversation.nextSequence,
+            sequence = nextSequence(conversation),
         )
 
         val updated = conversation.append(message)

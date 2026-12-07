@@ -17,6 +17,8 @@ sealed interface ActiveChatAction {
 
     data class ReasoningSelected(val level: ReasoningLevelUi) : ActiveChatAction
 
+    data class BranchMessageClicked(val messageId: String) : ActiveChatAction
+
     data class EditMessageClicked(val messageId: String) : ActiveChatAction
     data class EditDraftChanged(val value: String) : ActiveChatAction
     data object CancelEditClicked : ActiveChatAction

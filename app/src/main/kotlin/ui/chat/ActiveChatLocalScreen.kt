@@ -23,6 +23,7 @@ fun ActiveChatLocalScreen(
     onOpenHistory: () -> Unit,
     onOpenSettings: () -> Unit,
     onCopyText: (String) -> Unit,
+    onOpenBranch: (ConversationId) -> Unit,
 ) {
     val application = LocalContext.current.applicationContext as DroidMentorApplication
     val viewModel: ActiveChatViewModel = viewModel(
@@ -37,6 +38,10 @@ fun ActiveChatLocalScreen(
     )
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
+
+    LaunchedEffect(viewModel) {
+        viewModel.openedBranches.collect { onOpenBranch(it) }
+    }
 
     LaunchedEffect(viewModel, snackbarHostState) {
         viewModel.connectivityNotices.collect { notice ->

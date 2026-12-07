@@ -12,7 +12,8 @@ sealed interface NavigationAction {
     data object OpenHistory : NavigationAction
 
     data class OpenConversation(
-        val conversationId: ConversationId
+        val conversationId: ConversationId,
+        val fromConversationId: ConversationId? = null,
     ) : NavigationAction
 
     data object OpenSettings : NavigationAction
