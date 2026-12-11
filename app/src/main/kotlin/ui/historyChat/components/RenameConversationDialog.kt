@@ -19,7 +19,8 @@ fun RenameConversationDialog(
     state: ConversationRenameState,
     onTitleChange: (String) -> Unit,
     onConfirm: () -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    errorMessage: String? = null
 ) {
     AlertDialog(
         modifier = Modifier.testTag(
@@ -42,7 +43,9 @@ fun RenameConversationDialog(
                 label = {
                     Text("Conversation title")
                 },
-                singleLine = true
+                singleLine = true,
+                isError = errorMessage != null,
+                supportingText = { if (errorMessage != null) Text(errorMessage) }
             )
         },
 

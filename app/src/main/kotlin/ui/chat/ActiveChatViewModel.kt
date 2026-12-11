@@ -3,6 +3,10 @@ package ui.chat
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import domain.model.Conversation
+import domain.repository.ImageAttachmentRepository
+import domain.repository.ImageSource
+import ui.chat.model.ChatAttachmentUi
+import kotlinx.coroutines.Dispatchers
 import domain.model.Role
 import domain.model.identity.ConversationId
 import domain.model.identity.MessageId
@@ -49,6 +53,8 @@ class ActiveChatViewModel(
     },
 ) : ViewModel() {
 
+    private val images = (repository as? ImageAttachmentRepository)?.takeIf { it.imagesEnabled }
+
     private val stateHolder = ActiveChatStateHolder(
         conversationId = conversationId,
         initialConversation = requireNotNull(
@@ -56,7 +62,10 @@ class ActiveChatViewModel(
         ) {
             "Cannot open unknown or deleted conversation: ${conversationId.value}"
         },
-        initialUiState = initialUiState.copy(branchingEnabled = repository.supportsBranching),
+        initialUiState = initialUiState.copy(branchingEnabled = repository.supportsBranching,
+            attachmentsEnabled = images != null || initialUiState.attachmentsEnabled,
+            attachmentDraft = images?.draftImage(conversationId)?.let { ChatAttachmentUi(it.displayName, it) }
+                ?: initialUiState.attachmentDraft),
         onConversationChanged = ::persistConversation,
         onRewriteRequested = ::rewritePersistedMessage,
         newMessageId = newMessageId,
@@ -71,10 +80,12 @@ class ActiveChatViewModel(
     private var requestJob: Job? = null
     private var saveJob: Job? = null
     private var requestVersion = 0L
-    private var pendingUserId: MessageId? = stateHolder.currentConversation.takeIf { it.branchTitle != null }
+    private var pendingUserId: MessageId? = stateHolder.currentConversation.takeIf { it.branchTitle != null || it.messages.lastOrNull()?.attachment != null }
         ?.messages?.lastOrNull()?.takeIf { it.role == Role.USER }?.id
     private val branchNavigation = MutableSharedFlow<ConversationId>(extraBufferCapacity = 1)
     val openedBranches = branchNavigation.asSharedFlow()
+    private val mutableImageNotices = MutableSharedFlow<String>(extraBufferCapacity = 1)
+    val imageNotices = mutableImageNotices.asSharedFlow()
 
     private suspend fun persistConversation(updated: Conversation) {
         try {
@@ -115,7 +126,8 @@ class ActiveChatViewModel(
             if (persisted == expected || (persisted != null &&
                     persisted.branchTitle == expected.branchTitle &&
                     persisted.messages.dropLast(1) == expected.messages.dropLast(1) &&
-                    persisted.messages.lastOrNull()?.let { it.role == Role.USER && it.content == expected.messages.last().content } == true)) {
+                    persisted.messages.lastOrNull()?.let { it.role == Role.USER && it.content == expected.messages.last().content &&
+                        it.attachment == expected.messages.last().attachment } == true)) {
                 return persisted
             }
 
@@ -144,9 +156,12 @@ class ActiveChatViewModel(
     }
 
     fun onAction(action: ActiveChatAction) {
-        if (uiState.value.changingBranch && action !is ActiveChatAction.DraftChanged) return
+        if ((uiState.value.changingBranch || uiState.value.imageBusy) && action !is ActiveChatAction.DraftChanged) return
         when (action) {
             is ActiveChatAction.BranchMessageClicked -> createBranch(action.messageId)
+            ActiveChatAction.RemoveAttachmentClicked -> if (images != null) removeImage() else {
+                viewModelScope.launch(start = CoroutineStart.UNDISPATCHED) { stateHolder.onAction(action) }
+            }
             ActiveChatAction.SendClicked -> send()
 
             ActiveChatAction.CheckConnectivityClicked -> checkConnectivity()
@@ -204,6 +219,43 @@ class ActiveChatViewModel(
                 ) {
                     stateHolder.onAction(action)
                 }
+            }
+        }
+    }
+
+    fun canPickImage(): Boolean = images != null && !uiState.value.isGenerating && !uiState.value.changingBranch &&
+        !uiState.value.imageBusy && uiState.value.editState is MessageEditState.None && !stateHolder.isPersisting &&
+        saveJob?.isActive != true && requestJob?.isCompleted != false && viewModelScope.isActive
+
+    fun acceptImage(source: ImageSource) {
+        if (!canPickImage()) { source.dispose(); return }
+        val store = requireNotNull(images)
+        val expected = uiState.value.attachmentDraft?.image
+        changeImage("Could not attach image. Use a JPEG, PNG or WebP up to 8 MiB.") {
+            try { store.stageImage(conversationId, expected, source) }
+            finally { withContext(NonCancellable + Dispatchers.IO) { source.dispose() } }
+        }
+    }
+
+    private fun removeImage() {
+        if (!canPickImage()) return
+        val expected = uiState.value.attachmentDraft?.image ?: return
+        changeImage("Could not remove attachment.") { requireNotNull(images).removeImage(conversationId, expected) }
+    }
+
+    private fun changeImage(failureMessage: String, operation: suspend () -> Unit) {
+        stateHolder.setImageBusy(true)
+        saveJob = viewModelScope.launch(start = CoroutineStart.UNDISPATCHED) {
+            try { operation() }
+            catch (e: CancellationException) { throw e }
+            catch (_: Exception) { mutableImageNotices.tryEmit(failureMessage) }
+            finally {
+                try {
+                    withContext(NonCancellable) { repository.initialize() }
+                    stateHolder.setImageDraft(images?.draftImage(conversationId))
+                } catch (_: Exception) {
+                    mutableImageNotices.tryEmit("Could not reload attachment state.")
+                } finally { stateHolder.setImageBusy(false) }
             }
         }
     }
@@ -492,6 +544,8 @@ class ActiveChatViewModel(
                 GeminiApiErrorCategory.INVALID_REQUEST -> ChatErrorKind.INVALID_REQUEST
                 GeminiApiErrorCategory.QUOTA_EXCEEDED -> ChatErrorKind.QUOTA_EXCEEDED
             }
+
+            is ProviderFailure.LocalAttachment -> ChatErrorKind.LOCAL_ATTACHMENT
 
             ProviderFailure.Offline ->
                 ChatErrorKind.OFFLINE

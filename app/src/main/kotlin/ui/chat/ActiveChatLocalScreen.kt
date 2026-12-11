@@ -3,6 +3,9 @@ package ui.chat
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.key
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.material3.SnackbarHostState
 import kotlinx.coroutines.flow.collect
 import androidx.compose.runtime.getValue
@@ -38,6 +41,8 @@ fun ActiveChatLocalScreen(
     )
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+    LaunchedEffect(viewModel) { viewModel.imageNotices.collect { snackbarHostState.showSnackbar(it) } }
 
     LaunchedEffect(viewModel) {
         viewModel.openedBranches.collect { onOpenBranch(it) }
@@ -55,12 +60,16 @@ fun ActiveChatLocalScreen(
         }
     }
 
-    ActiveChatScreen(
-        state = state,
-        snackbarHostState = snackbarHostState,
-        onAction = viewModel::onAction,
-        onOpenHistory = onOpenHistory,
-        onOpenSettings = onOpenSettings,
-        onCopyText = onCopyText,
-    )
+    key(conversationId) {
+        ImageIntakeHost(viewModel, onFailure = { text -> scope.launch { snackbarHostState.showSnackbar(text) } }) { openChooser ->
+            ActiveChatScreen(
+                state = state,
+                snackbarHostState = snackbarHostState,
+                onAction = { if (it == ActiveChatAction.AddAttachmentClicked) openChooser() else viewModel.onAction(it) },
+                onOpenHistory = onOpenHistory,
+                onOpenSettings = onOpenSettings,
+                onCopyText = onCopyText,
+            )
+        }
+    }
 }

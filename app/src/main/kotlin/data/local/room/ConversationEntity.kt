@@ -1,6 +1,8 @@
 package data.local.room
 
 import androidx.room.ColumnInfo
+import androidx.room.Embedded
+import domain.model.ImageAttachment
 import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
@@ -31,5 +33,7 @@ data class ConversationEntity(
 
     @ColumnInfo(defaultValue = "0")
     val isPinned: Boolean = false,
+
+    @Embedded(prefix = "image_") val draftImage: ImageAttachment? = null,
 
     )

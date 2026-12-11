@@ -56,6 +56,7 @@ class ChatHistoryScreenTest {
         groups: List<ConversationGroup> = this.groups,
         isLoading: Boolean = false,
         errorMessage: String? = null,
+        operationError: String? = null,
         pendingDeletion: () -> ConversationSummary? = { null },
         pendingRename: () -> ConversationRenameState? = { null },
         searchQuery: () -> String = { "" },
@@ -70,6 +71,7 @@ class ChatHistoryScreenTest {
                     groups = groups,
                     isLoading = isLoading,
                     errorMessage = errorMessage,
+                    operationError = operationError,
                     pendingDeletion = pendingDeletion(),
                     pendingRename = pendingRename(),
                     searchQuery = searchQuery(),
@@ -651,5 +653,15 @@ class ChatHistoryScreenTest {
 
         composeRule.onNodeWithText("Unable to load conversations.")
             .assertIsDisplayed()
+    }
+
+    @Test
+    fun actionErrorKeepsHistoryVisible() {
+        val actions = mutableListOf<ChatHistoryAction>()
+        setScreen(operationError = "Unable to update pin status.", onAction = { actions += it })
+        composeRule.onNodeWithText("Unable to update pin status.").assertIsDisplayed()
+        composeRule.onNodeWithText("Jetpack Compose").assertIsDisplayed()
+        composeRule.onNodeWithText("Dismiss").performClick()
+        composeRule.runOnIdle { assertEquals(ChatHistoryAction.DismissOperationError, actions.last()) }
     }
 }

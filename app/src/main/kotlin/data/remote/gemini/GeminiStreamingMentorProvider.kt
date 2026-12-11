@@ -1,6 +1,7 @@
 package data.remote.gemini
 
 import domain.model.Message
+import domain.model.ImageAttachment
 import domain.provider.MentorProvider
 import domain.provider.MentorResponse
 import domain.provider.ProviderFailure
@@ -18,6 +19,8 @@ import io.ktor.http.contentType
 import io.ktor.utils.io.ByteReadChannel
 import io.ktor.utils.io.readUTF8Line
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.flow
@@ -36,7 +39,8 @@ class GeminiStreamingMentorProvider(
     private val client: HttpClient,
     private val connectivityChecker: ConnectivityChecker,
     private val model: String = "gemini-3.1-flash-lite",
-    private val baseUrl: String = "https://generativelanguage.googleapis.com/v1beta"
+    private val baseUrl: String = "https://generativelanguage.googleapis.com/v1beta",
+    private val imageReader: ((ImageAttachment) -> ByteArray)? = null,
 ) : MentorProvider {
 
     private val json = Json { ignoreUnknownKeys = true }
@@ -52,7 +56,7 @@ class GeminiStreamingMentorProvider(
         if (apiKey.isBlank()) throw ProviderFailure.Authentication
         if (!connectivityChecker.isConnected()) throw ProviderFailure.Offline
 
-        val request = GeminiMessageMapper.toRequest(history)
+        val request = withContext(Dispatchers.IO) { GeminiMessageMapper.toRequest(history, imageReader) }
         val text = StringBuilder()
         var completed = false
 

@@ -17,4 +17,5 @@ enum class ChatErrorKind {
     BILLING_REQUIRED,
     QUOTA_EXCEEDED,
     LOCAL_STORAGE,
+    LOCAL_ATTACHMENT,
 }

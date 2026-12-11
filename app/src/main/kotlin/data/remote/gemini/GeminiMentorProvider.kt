@@ -2,6 +2,7 @@
 package data.remote.gemini
 
 import domain.model.Message
+import domain.model.ImageAttachment
 import domain.provider.MentorProvider
 import domain.provider.ProviderFailure
 import io.ktor.client.HttpClient
@@ -16,6 +17,8 @@ import io.ktor.http.HttpHeaders
 import io.ktor.http.contentType
 import io.ktor.serialization.JsonConvertException
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerializationException
 import platform.connectivity.ConnectivityChecker
 import java.io.IOException
@@ -36,7 +39,8 @@ class GeminiMentorProvider(
     private val client: HttpClient,
     private val connectivityChecker: ConnectivityChecker,
     private val model: String = DEFAULT_MODEL,
-    private val baseUrl: String = DEFAULT_BASE_URL
+    private val baseUrl: String = DEFAULT_BASE_URL,
+    private val imageReader: ((ImageAttachment) -> ByteArray)? = null,
 ) : MentorProvider {
 
     companion object {
@@ -76,7 +80,7 @@ class GeminiMentorProvider(
             throw ProviderFailure.Offline
         }
 
-        val request = GeminiMessageMapper.toRequest(history)
+        val request = withContext(Dispatchers.IO) { GeminiMessageMapper.toRequest(history, imageReader) }
 
         return try {
             val response = client.post(

@@ -181,8 +181,13 @@ class HistoryViewModel(
     suspend fun onAction(
         action: ChatHistoryAction
     ): HistoryEffect? {
+        // A confirmation without a pending operation is a no-op, including for feedback.
+        if (action == ChatHistoryAction.ConfirmDeleteConversation && _uiState.value.pendingDeletion == null) return null
+        if (action == ChatHistoryAction.ConfirmRename && _uiState.value.pendingRename == null) return null
+        _uiState.value = _uiState.value.copy(operationError = null)
         return try {
             when (action) {
+                ChatHistoryAction.DismissOperationError -> null
 
                 // Navigation
 
@@ -248,7 +253,7 @@ class HistoryViewModel(
                 is ChatHistoryAction.RequestDeleteConversation -> {
                     _uiState.value = _uiState.value.copy(
                         pendingDeletion = null,
-                        errorMessage = null
+                        operationError = null
                     )
 
                     val summary = findSummary(
@@ -316,7 +321,7 @@ class HistoryViewModel(
                                 title = it.title
                             )
                         },
-                        errorMessage = null
+                        operationError = null
                     )
 
                     null
@@ -399,7 +404,7 @@ class HistoryViewModel(
 
         } catch (_: Exception) {
             _uiState.value = _uiState.value.copy(
-                errorMessage = errorFor(action)
+                operationError = errorFor(action)
             )
 
             null

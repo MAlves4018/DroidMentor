@@ -13,6 +13,9 @@ import androidx.compose.ui.test.performScrollToKey
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performTextReplacement
+import ui.historyChat.HistoryTestTags
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import domain.model.Message
 import domain.model.Role
@@ -209,5 +212,56 @@ class DB002PersistedHistoryUiTest {
         waitForText(f.firstAnswer)
         composeRule.onNodeWithText(f.firstAnswer).assertIsDisplayed()
         assertEquals(f.firstId, repository.activeId)
+    }
+
+    @Test
+    fun renamePinRecreateSearchAndOpenCorrectPersistedConversation() {
+        val f = seedTwoConversations()
+        val renamed = "Renamed ${f.firstTitle}"
+        recreateWithStoredSelection()
+        waitForText(f.secondAnswer)
+        openHistory()
+        scrollToHistoryConversation(f.firstId)
+        composeRule.onNodeWithTag(HistoryTestTags.conversationOptions(f.firstId.value)).performClick()
+        composeRule.onNodeWithTag(HistoryTestTags.conversationRename(f.firstId.value)).performClick()
+        composeRule.onNodeWithTag(HistoryTestTags.RENAME_TITLE_FIELD).performTextReplacement(renamed)
+        composeRule.onNodeWithTag(HistoryTestTags.CONFIRM_RENAME_BUTTON).performClick()
+        composeRule.waitUntil(timeoutMillis = 10_000) {
+            repository.findMetadata(f.firstId)?.customTitle == renamed
+        }
+        scrollToHistoryConversation(f.firstId)
+        composeRule.onNodeWithTag(HistoryTestTags.conversationOptions(f.firstId.value)).performClick()
+        composeRule.onNodeWithTag(HistoryTestTags.conversationPin(f.firstId.value)).performClick()
+        composeRule.waitUntil(timeoutMillis = 10_000) {
+            repository.findMetadata(f.firstId)?.isPinned == true
+        }
+        scrollToHistoryConversation(f.firstId)
+        composeRule.onNodeWithTag(HistoryTestTags.conversationPinnedMarker(f.firstId.value), useUnmergedTree = true)
+            .assertIsDisplayed()
+        composeRule.onNode(historyConversation(renamed)).performClick()
+        waitForText(f.firstAnswer)
+        recreateWithStoredSelection()
+        waitForText(f.firstAnswer)
+        openHistory()
+        composeRule.onNodeWithTag(HistoryTestTags.SEARCH_FIELD).performTextReplacement(renamed)
+        waitForText(renamed)
+        scrollToHistoryConversation(f.firstId)
+        composeRule.onNode(historyConversation(renamed)).assertIsDisplayed()
+        composeRule.onNodeWithTag(HistoryTestTags.conversationPinnedMarker(f.firstId.value), useUnmergedTree = true)
+            .assertIsDisplayed()
+        composeRule.onNode(historyConversation(renamed)).performClick()
+        waitForText(f.firstAnswer)
+        assertEquals(f.firstId, repository.activeId)
+        assertEquals(renamed, repository.findMetadata(f.firstId)!!.customTitle)
+        assertEquals(2, repository.find(f.firstId)!!.messages.size)
+        openHistory()
+        composeRule.onNodeWithTag(HistoryTestTags.SEARCH_FIELD).performTextReplacement("")
+        scrollToHistoryConversation(f.firstId)
+        composeRule.onNodeWithTag(HistoryTestTags.conversationOptions(f.firstId.value)).performClick()
+        composeRule.onNodeWithTag(HistoryTestTags.conversationPin(f.firstId.value)).performClick()
+        composeRule.waitUntil(timeoutMillis = 10_000) {
+            repository.findMetadata(f.firstId)?.isPinned == false
+        }
+        assertEquals(f.secondTitle, repository.find(f.secondId)!!.title)
     }
 }

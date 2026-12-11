@@ -42,8 +42,9 @@ fun RequestFeedback(
         )
 
         state.requestState is ChatRequestState.AwaitingReply -> InlineNotice(
-            title = "Branch ready",
-            message = "Generate a reply to the last question in this branch.",
+            title = if (state.messages.lastOrNull()?.attachments?.isNotEmpty() == true) "Reply ready" else "Branch ready",
+            message = if (state.messages.lastOrNull()?.attachments?.isNotEmpty() == true)
+                "Generate a reply to the last message." else "Generate a reply to the last question in this branch.",
             actionLabel = "Generate reply",
             onAction = onRetry,
             modifier = feedbackModifier,
@@ -149,6 +150,12 @@ fun RequestFeedback(
                     message = "The reply ended early. Retry or shorten the question."
                     actionLabel = "Retry"
                     action = onRetry
+                }
+                ChatErrorKind.LOCAL_ATTACHMENT -> {
+                    title = "Image unavailable or request too large"
+                    message = "A saved image cannot be read, or the image history exceeds the request limit. No partial request was sent. Open another chat or branch before the affected image."
+                    actionLabel = "Dismiss"
+                    action = onDismiss
                 }
                 ChatErrorKind.LOCAL_STORAGE -> {
                     title = "Could not save conversation"

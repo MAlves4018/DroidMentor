@@ -4,6 +4,7 @@ import domain.model.Conversation
 import domain.model.Message
 import domain.model.Role
 import ui.chat.model.ChatMessageRole
+import ui.chat.model.ChatAttachmentUi
 import ui.chat.model.ChatMessageUi
 
 internal fun Conversation.toChatMessagesUi(): List<ChatMessageUi> =
@@ -18,4 +19,5 @@ private fun Message.toChatMessageUi(): ChatMessageUi =
         },
         content = content,
         canEdit = role == Role.USER,
+        attachments = listOfNotNull(attachment?.let { ChatAttachmentUi(it.displayName, it) }),
     )

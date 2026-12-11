@@ -3,6 +3,10 @@ package ui.historyChat
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -29,6 +33,7 @@ fun ChatHistoryScreen(
     searchQuery: String = "",
     hasNoSearchResults: Boolean = false,
     pendingRename: ConversationRenameState? = null,
+    operationError: String? = null,
 
     ) {
     Surface(
@@ -68,6 +73,17 @@ fun ChatHistoryScreen(
                         )
                     }
                 )
+            }
+
+            // An action can fail without making the loaded conversations unavailable.
+            if (operationError != null && pendingRename == null && pendingDeletion == null) {
+                Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    Text(operationError, Modifier.weight(1f), color = MaterialTheme.colorScheme.error)
+                    TextButton(onClick = { onAction(ChatHistoryAction.DismissOperationError) }) {
+                        Text("Dismiss")
+                    }
+                }
             }
 
             // Main History content
@@ -123,7 +139,8 @@ fun ChatHistoryScreen(
     pendingDeletion?.let { pending ->
         MentorConfirmationDialog(
             title = "Delete conversation?",
-            message = "Are you sure you want to delete \"${pending.title}\"?",
+            message = "Are you sure you want to delete \"${pending.title}\"?" +
+                (operationError?.let { "\n\n$it" } ?: ""),
             confirmText = "Delete",
             dismissText = "Cancel",
 
@@ -146,6 +163,7 @@ fun ChatHistoryScreen(
     pendingRename?.let { pending ->
         RenameConversationDialog(
             state = pending,
+            errorMessage = operationError,
 
             onTitleChange = { title ->
                 onAction(

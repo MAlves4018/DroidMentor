@@ -14,6 +14,7 @@ data class HistoryUiState(
     // History organization
     val searchQuery: String = "",
     val pendingRename: ConversationRenameState? = null,
+    val operationError: String? = null,
 
     ) {
     val isSearching: Boolean

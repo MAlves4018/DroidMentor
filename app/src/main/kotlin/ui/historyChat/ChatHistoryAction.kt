@@ -26,6 +26,8 @@ sealed interface ChatHistoryAction {
 
     data object ClearSearch : ChatHistoryAction
 
+    data object DismissOperationError : ChatHistoryAction
+
     // Conversation rename
 
     data class RequestRenameConversation(

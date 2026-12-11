@@ -5,6 +5,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import domain.model.Conversation
 import domain.model.Message
+import domain.model.ImageAttachment
+import ui.chat.model.ChatAttachmentUi
 import domain.model.Role
 import domain.model.identity.ConversationId
 import domain.model.identity.MessageId
@@ -81,6 +83,12 @@ class ActiveChatStateHolder(
             editState = MessageEditState.None,
         )
     }
+
+    internal fun setImageDraft(image: ImageAttachment?) {
+        state = state.copy(attachmentDraft = image?.let { ChatAttachmentUi(it.displayName, it) })
+    }
+
+    internal fun setImageBusy(busy: Boolean) { state = state.copy(imageBusy = busy) }
 
     internal fun setChangingBranch(changing: Boolean) {
         state = state.copy(changingBranch = changing)
@@ -194,7 +202,8 @@ class ActiveChatStateHolder(
         val submittedRevision = draftRevision
         val content = submittedDraft.trim()
 
-        if (!state.canSend || content.isEmpty()) {
+        val image = state.attachmentDraft?.image
+        if (!state.canSend || (content.isEmpty() && image == null)) {
             return
         }
 
@@ -203,6 +212,7 @@ class ActiveChatStateHolder(
             role = Role.USER,
             content = content,
             sequence = nextSequence(conversation),
+            attachment = image,
         )
 
         val updated = conversation.append(message)
@@ -216,6 +226,7 @@ class ActiveChatStateHolder(
 
             state = state.copy(
                 messages = updated.toChatMessagesUi(),
+                attachmentDraft = if (image != null) null else state.attachmentDraft,
                 draft = if (draftRevision == submittedRevision) {
                     ""
                 } else {

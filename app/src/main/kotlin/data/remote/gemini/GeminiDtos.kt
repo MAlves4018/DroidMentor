@@ -30,12 +30,18 @@ data class GeminiContent(
 )
 
 /**
- * Represents a text part of a message.
- * This implementation supports text conversations.
+ * Text or inline image bytes; image encoding exists only in provider DTOs.
  */
 @Serializable
 data class GeminiPart(
-    val text: String
+    val text: String = "",
+    @SerialName("inline_data") val inlineData: GeminiInlineData? = null,
+)
+
+@Serializable
+data class GeminiInlineData(
+    @SerialName("mime_type") val mimeType: String,
+    val data: String,
 )
 
 /**

@@ -1,0 +1,246 @@
+{
+  "formatVersion": 1,
+  "database": {
+    "version": 5,
+    "identityHash": "8932c40161d02fbe21944aa753dbea10",
+    "entities": [
+      {
+        "tableName": "conversations",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `createdAtMillis` INTEGER NOT NULL, `updatedAtMillis` INTEGER NOT NULL, `isActive` INTEGER NOT NULL, `activeHeadId` TEXT, `branchTitle` TEXT, `isDeleted` INTEGER NOT NULL DEFAULT 0, `customTitle` TEXT, `isPinned` INTEGER NOT NULL DEFAULT 0, `image_id` TEXT, `image_displayName` TEXT, `image_mimeType` TEXT, `image_byteCount` INTEGER, `image_sha256` TEXT, `image_width` INTEGER, `image_height` INTEGER, PRIMARY KEY(`id`))",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "createdAtMillis",
+            "columnName": "createdAtMillis",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "updatedAtMillis",
+            "columnName": "updatedAtMillis",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "isActive",
+            "columnName": "isActive",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "activeHeadId",
+            "columnName": "activeHeadId",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "branchTitle",
+            "columnName": "branchTitle",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "isDeleted",
+            "columnName": "isDeleted",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          },
+          {
+            "fieldPath": "customTitle",
+            "columnName": "customTitle",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "isPinned",
+            "columnName": "isPinned",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          },
+          {
+            "fieldPath": "draftImage.id",
+            "columnName": "image_id",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "draftImage.displayName",
+            "columnName": "image_displayName",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "draftImage.mimeType",
+            "columnName": "image_mimeType",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "draftImage.byteCount",
+            "columnName": "image_byteCount",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "draftImage.sha256",
+            "columnName": "image_sha256",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "draftImage.width",
+            "columnName": "image_width",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "draftImage.height",
+            "columnName": "image_height",
+            "affinity": "INTEGER"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_conversations_updatedAtMillis",
+            "unique": false,
+            "columnNames": [
+              "updatedAtMillis"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_conversations_updatedAtMillis` ON `${TABLE_NAME}` (`updatedAtMillis`)"
+          },
+          {
+            "name": "index_conversations_isActive",
+            "unique": false,
+            "columnNames": [
+              "isActive"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_conversations_isActive` ON `${TABLE_NAME}` (`isActive`)"
+          }
+        ]
+      },
+      {
+        "tableName": "messages",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `conversationId` TEXT NOT NULL, `role` TEXT NOT NULL, `content` TEXT NOT NULL, `sequence` INTEGER NOT NULL, `createdAtMillis` INTEGER NOT NULL, `parentId` TEXT, `image_id` TEXT, `image_displayName` TEXT, `image_mimeType` TEXT, `image_byteCount` INTEGER, `image_sha256` TEXT, `image_width` INTEGER, `image_height` INTEGER, PRIMARY KEY(`id`), FOREIGN KEY(`conversationId`) REFERENCES `conversations`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "conversationId",
+            "columnName": "conversationId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "role",
+            "columnName": "role",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "content",
+            "columnName": "content",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "sequence",
+            "columnName": "sequence",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "createdAtMillis",
+            "columnName": "createdAtMillis",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "parentId",
+            "columnName": "parentId",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "attachment.id",
+            "columnName": "image_id",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "attachment.displayName",
+            "columnName": "image_displayName",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "attachment.mimeType",
+            "columnName": "image_mimeType",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "attachment.byteCount",
+            "columnName": "image_byteCount",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "attachment.sha256",
+            "columnName": "image_sha256",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "attachment.width",
+            "columnName": "image_width",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "attachment.height",
+            "columnName": "image_height",
+            "affinity": "INTEGER"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_messages_conversationId_sequence",
+            "unique": true,
+            "columnNames": [
+              "conversationId",
+              "sequence"
+            ],
+            "orders": [],
+            "createSql": "CREATE UNIQUE INDEX IF NOT EXISTS `index_messages_conversationId_sequence` ON `${TABLE_NAME}` (`conversationId`, `sequence`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "conversations",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "conversationId"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          }
+        ]
+      }
+    ],
+    "setupQueries": [
+      "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '8932c40161d02fbe21944aa753dbea10')"
+    ]
+  }
+}

@@ -52,6 +52,7 @@ fun UserMessageContent(
                 .padding(horizontal = 13.dp, vertical = 10.dp),
         ) {
             message.attachments.forEach { attachment ->
+                attachment.image?.let { ImageAttachmentPreview(it, Modifier.fillMaxWidth().size(180.dp)) }
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()

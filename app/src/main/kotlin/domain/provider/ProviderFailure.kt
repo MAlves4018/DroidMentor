@@ -19,9 +19,10 @@ sealed class ProviderFailure(
     cause: Throwable? = null
 ) : Exception(message, cause) {
 
-    /**
-     * The device has no available network connection.
-     */
+    /** Local image cannot be read, or request would exceed the inline limit. */
+    class LocalAttachment(message: String) : ProviderFailure(message)
+
+    /** The device has no available network connection. */
     data object Offline : ProviderFailure(
         "No network connection available."
     )

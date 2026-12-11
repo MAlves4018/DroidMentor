@@ -54,8 +54,10 @@ fun ActiveChatScreen(
                 onDraftChange = { onAction(ActiveChatAction.DraftChanged(it)) },
                 canSend = state.canSend,
                 isGenerating = state.isGenerating,
-                attachmentsEnabled = state.attachmentsEnabled,
+                attachmentsEnabled = state.attachmentsEnabled && !state.imageBusy && !state.changingBranch &&
+                    state.editState is MessageEditState.None,
                 attachment = state.attachmentDraft,
+                imageBusy = state.imageBusy,
                 onAttachClick = { onAction(ActiveChatAction.AddAttachmentClicked) },
                 onRemoveAttachment = { onAction(ActiveChatAction.RemoveAttachmentClicked) },
                 supportedReasoningLevels = state.supportedReasoningLevels,

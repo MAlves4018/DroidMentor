@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
@@ -38,6 +39,7 @@ fun ChatComposer(
     onSend: () -> Unit,
     onStop: () -> Unit,
     modifier: Modifier = Modifier,
+    imageBusy: Boolean = false,
 ) {
     val composerShape = RoundedCornerShape(DroidMentorUiTokens.ComposerRadius)
 
@@ -58,10 +60,12 @@ fun ChatComposer(
                 )
                 .padding(horizontal = 10.dp, vertical = 8.dp),
         ) {
+            if (imageBusy) Text("Preparing image…", style = MaterialTheme.typography.bodySmall)
             if (attachment != null) {
                 AttachmentDraft(
                     attachment = attachment,
                     onRemove = onRemoveAttachment,
+                    enabled = !imageBusy && !isGenerating && attachmentsEnabled,
                     modifier = Modifier.padding(bottom = 8.dp),
                 )
             }

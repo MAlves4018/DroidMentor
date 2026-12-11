@@ -35,7 +35,8 @@ class RoomMigrationTest {
         ).addMigrations(
             BRANCHING_MIGRATION,
             INDEPENDENT_BRANCHES_MIGRATION,
-            HISTORY_ORGANIZATION_MIGRATION
+            HISTORY_ORGANIZATION_MIGRATION,
+            IMAGE_ATTACHMENT_MIGRATION
         ).build()
 
     @Test
@@ -63,7 +64,7 @@ class RoomMigrationTest {
                     "isDeleted",
                     "customTitle",
                     "isPinned"
-                ),
+                ) + imageColumns,
                 getColumns(sql, "conversations")
             )
 
@@ -76,7 +77,7 @@ class RoomMigrationTest {
                     "sequence",
                     "createdAtMillis",
                     "parentId"
-                ),
+                ) + imageColumns,
                 getColumns(sql, "messages")
             )
 
@@ -409,5 +410,50 @@ class RoomMigrationTest {
         }
 
         return columns
+    }
+
+    private val imageColumns = setOf("id", "displayName", "mimeType", "byteCount", "sha256", "width", "height")
+        .map { "image_$it" }.toSet()
+
+    @Test
+    fun version4MigratesHistoryAndSharedPrefixWithoutImages() = runBlocking {
+        helper.createDatabase(databaseName, 4).apply {
+            execSQL("""INSERT INTO conversations (id, createdAtMillis, updatedAtMillis, isActive, activeHeadId, branchTitle, isDeleted, customTitle, isPinned)
+                VALUES ('source',1,100,0,'u2',NULL,0,'Renamed source',1),
+                       ('branch',2,200,1,'u1','Branch question',0,'Renamed branch',0),
+                       ('owner',0,50,0,NULL,NULL,1,'Deleted private title',1)""".trimIndent())
+            execSQL("INSERT INTO messages (id,conversationId,role,content,sequence,createdAtMillis,parentId) VALUES ('u1','owner','USER','Shared question',0,1,NULL),('u2','source','MODEL','Answer',1,2,'u1')")
+        }.close()
+        helper.runMigrationsAndValidate(databaseName, 5, true, IMAGE_ATTACHMENT_MIGRATION).close()
+        val database = openDatabase()
+        try {
+            val repo = RoomConversationRepository(database)
+            repo.initialize()
+            val source = requireNotNull(repo.find(ConversationId("source")))
+            val branch = requireNotNull(repo.find(ConversationId("branch")))
+            assertEquals(2, repo.conversations.size)
+            assertEquals(listOf("u1", "u2"), source.messages.map { it.id.value })
+            assertEquals(listOf("u1"), branch.messages.map { it.id.value })
+            assertEquals(branch.id, repo.activeId)
+            assertEquals("Renamed source", repo.findMetadata(source.id)!!.customTitle)
+            assertTrue(repo.findMetadata(source.id)!!.isPinned)
+            assertEquals(100L, repo.findMetadata(source.id)!!.lastActivityAt)
+            assertEquals("Renamed branch", repo.findMetadata(branch.id)!!.customTitle)
+            assertFalse(repo.findMetadata(branch.id)!!.isPinned)
+            assertEquals(200L, repo.findMetadata(branch.id)!!.lastActivityAt)
+            assertTrue(repo.conversations.flatMap { it.messages }.all { it.attachment == null })
+            assertTrue(database.conversationDao().findAllIncludingDeleted().all { it.draftImage == null })
+            val owner = database.conversationDao().findAllIncludingDeleted().single { it.id == "owner" }
+            assertTrue(owner.isDeleted)
+            assertNull(owner.customTitle)
+            assertFalse(owner.isPinned)
+            assertEquals(2, database.messageDao().findAll().size)
+            database.openHelper.writableDatabase.query("PRAGMA foreign_key_check").use {
+                assertFalse(it.moveToFirst())
+            }
+        } finally {
+            database.close()
+            context.deleteDatabase(databaseName)
+        }
     }
 }

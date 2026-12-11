@@ -85,6 +85,7 @@ fun HistoryNavigation(
         showSearch = true,
         searchQuery = state.searchQuery,
         hasNoSearchResults = state.hasNoSearchResults,
-        pendingRename = state.pendingRename
+        pendingRename = state.pendingRename,
+        operationError = state.operationError
     )
 }

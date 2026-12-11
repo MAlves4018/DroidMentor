@@ -1,22 +1,30 @@
 package data.repository
 
 import androidx.compose.runtime.mutableStateOf
+import data.local.image.ImageFileStore
 import data.local.room.DroidMentorDatabase
 import data.local.room.RoomConversationStore
 import domain.model.Conversation
 import domain.model.ConversationMetadata
+import domain.model.ImageAttachment
+import domain.repository.ImageAttachmentRepository
+import domain.repository.ImageSource
 import domain.model.identity.ConversationId
 import domain.model.identity.MessageId
 import domain.repository.ConversationRepository
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.util.UUID
 
 class RoomConversationRepository(
-    database: DroidMentorDatabase
-) : ConversationRepository {
+    database: DroidMentorDatabase,
+    private val imageFiles: ImageFileStore? = null,
+) : ConversationRepository, ImageAttachmentRepository {
 
     private val store = RoomConversationStore(database)
     private val mutex = Mutex()
@@ -57,6 +65,7 @@ class RoomConversationRepository(
     override suspend fun initialize() {
         mutex.withLock {
             refresh()
+            sweepImages()
         }
     }
 
@@ -93,7 +102,7 @@ class RoomConversationRepository(
 
     override suspend fun save(conversation: Conversation) {
         writeAndRefresh {
-            store.change(conversation.id) {
+            store.change(conversation.id, consumeDraft = true) {
                 it.save(conversation)
             }
         }
@@ -139,6 +148,7 @@ class RoomConversationRepository(
     ): T = mutex.withLock {
         val result = operation()
         refresh()
+        sweepImages()
         result
     }
 
@@ -147,6 +157,38 @@ class RoomConversationRepository(
 
         withContext(Dispatchers.Main.immediate) {
             snapshot.value = loaded
+        }
+    }
+
+    override val imagesEnabled: Boolean get() = imageFiles != null
+    override fun draftImage(id: ConversationId): ImageAttachment? = snapshot.value.drafts[id]
+
+    override suspend fun stageImage(id: ConversationId, expected: ImageAttachment?, source: ImageSource): ImageAttachment = mutex.withLock {
+        val files = requireNotNull(imageFiles)
+        try {
+            val image = runInterruptible(Dispatchers.IO) { files.import(source) }
+            store.setDraft(id, expected, image)
+            refresh()
+            image
+        } finally {
+            // Commit may already have completed on cancellation: use durable DB references.
+            withContext(NonCancellable) { sweepImages() }
+        }
+    }
+
+    override suspend fun removeImage(id: ConversationId, expected: ImageAttachment) = writeAndRefresh {
+        store.setDraft(id, expected, null)
+    }
+
+    private suspend fun sweepImages() {
+        val files = imageFiles ?: return
+        try {
+            val ids = store.retainedImageIds()
+            withContext(Dispatchers.IO) { files.sweep(ids) }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            // Do not turn a committed write into an apparent failure; retry on the next write/init.
         }
     }
 }

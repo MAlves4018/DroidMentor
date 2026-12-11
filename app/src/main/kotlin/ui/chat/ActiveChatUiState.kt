@@ -27,6 +27,7 @@ data class ActiveChatUiState(
     val streamingText: String = "",
     val branchingEnabled: Boolean = false,
     val changingBranch: Boolean = false,
+    val imageBusy: Boolean = false,
 ) {
     val isGenerating: Boolean
         get() = requestState is ChatRequestState.Generating
@@ -36,6 +37,6 @@ data class ActiveChatUiState(
             (draft.isNotBlank() || attachmentDraft != null) &&
                     isOnline &&
                     providerConfigured &&
-                    !isGenerating && !changingBranch &&
+                    !isGenerating && !changingBranch && !imageBusy &&
                     editState is MessageEditState.None
 }

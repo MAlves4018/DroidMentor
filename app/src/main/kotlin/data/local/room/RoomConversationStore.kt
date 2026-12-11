@@ -4,6 +4,7 @@ import androidx.room.withTransaction
 import domain.branching.BranchGraph
 import domain.model.Conversation
 import domain.model.ConversationMetadata
+import domain.model.ImageAttachment
 import domain.model.identity.ConversationId
 import domain.model.identity.MessageId
 import kotlinx.coroutines.Dispatchers
@@ -14,13 +15,15 @@ internal class RoomConversationStore(
     private val database: DroidMentorDatabase
 ) {
     private val dao = database.conversationDao()
+    private val messages = database.messageDao()
     private val branches = RoomBranchStore(database)
 
     data class Snapshot(
         val conversations: List<Conversation>,
         val active: ConversationId?,
         val nextSequences: Map<ConversationId, Long>,
-        val metadata: Map<ConversationId, ConversationMetadata>
+        val metadata: Map<ConversationId, ConversationMetadata>,
+        val drafts: Map<ConversationId, ImageAttachment> = emptyMap()
     )
 
     private suspend fun <T> transaction(
@@ -73,7 +76,10 @@ internal class RoomConversationStore(
 
             metadata = visible.associate {
                 ConversationId(it.id) to it.toMetadata()
-            }
+            },
+            drafts = visible.mapNotNull { entity ->
+                entity.draftImage?.let { ConversationId(entity.id) to it }
+            }.toMap()
         )
     }
 
@@ -139,6 +145,7 @@ internal class RoomConversationStore(
 
     suspend fun change(
         id: ConversationId,
+        consumeDraft: Boolean = false,
         operation: (BranchGraph) -> BranchGraph
     ): Conversation = transaction {
         val entity = dao.findById(id.value)
@@ -150,12 +157,31 @@ internal class RoomConversationStore(
 
         val next = operation(old)
 
+        // A new attachment may only come from the conversation's current durable draft.
+        // Existing message attachment references cannot be changed through save().
+        val addedImages = if (consumeDraft) {
+            val previous = old.nodes.associateBy { it.message.id }
+            next.nodes.forEach { node ->
+                previous[node.message.id]?.let {
+                    require(it.message.attachment == node.message.attachment) {
+                        "Cannot replace an existing message attachment"
+                    }
+                }
+            }
+            next.nodes.filter { it.message.id !in previous }.mapNotNull { it.message.attachment }
+        } else emptyList()
+        require(addedImages.isEmpty() ||
+            (addedImages.size == 1 && addedImages.single() == entity.draftImage)) {
+            "Image draft changed"
+        }
+
         branches.commit(old, next)
 
         dao.upsert(
             entity.copy(
                 activeHeadId = next.heads.getValue(id)?.value,
-                updatedAtMillis = System.currentTimeMillis()
+                updatedAtMillis = System.currentTimeMillis(),
+                draftImage = if (addedImages.isEmpty()) entity.draftImage else null
             )
         )
 
@@ -238,7 +264,10 @@ internal class RoomConversationStore(
                 isDeleted = true,
                 isActive = false,
                 activeHeadId = null,
-                branchTitle = null
+                branchTitle = null,
+                customTitle = null,
+                isPinned = false,
+                draftImage = null
             )
         )
 
@@ -251,5 +280,17 @@ internal class RoomConversationStore(
 
     suspend fun leaveActive(): Unit = transaction {
         dao.clearActive()
+    }
+
+    suspend fun setDraft(id: ConversationId, expected: ImageAttachment?, image: ImageAttachment?) = transaction {
+        val entity = requireNotNull(dao.findById(id.value))
+        check(entity.draftImage == expected) { "Image draft changed" }
+        dao.upsert(entity.copy(draftImage = image))
+    }
+
+    // Read the physical rows, including owners retained by surviving branches.
+    suspend fun retainedImageIds(): Set<String> = transaction {
+        (messages.findAll().mapNotNull { it.attachment?.id } +
+            dao.findAllIncludingDeleted().mapNotNull { it.draftImage?.id }).toSet()
     }
 }

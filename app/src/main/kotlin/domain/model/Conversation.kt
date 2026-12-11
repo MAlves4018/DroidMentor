@@ -21,7 +21,7 @@ data class Conversation(
         }
     }
 
-    val title: String get() = branchTitle ?: messages.firstOrNull()?.content?.take(40) ?: "New conversation"
+    val title: String get() = branchTitle ?: messages.firstOrNull()?.let { it.content.take(40).ifBlank { it.attachment?.displayName ?: "New conversation" } } ?: "New conversation"
 
     val nextSequence: Long
         get() = (messages.lastOrNull()?.sequence ?: -1L) + 1L

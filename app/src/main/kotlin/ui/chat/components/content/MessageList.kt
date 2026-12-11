@@ -43,7 +43,7 @@ fun MessageList(
     modifier: Modifier = Modifier,
 ) {
     val listState = rememberLazyListState()
-    val canChangeBranch = state.branchingEnabled && !state.isGenerating && !state.changingBranch &&
+    val canChangeBranch = state.branchingEnabled && !state.isGenerating && !state.changingBranch && !state.imageBusy &&
         state.editState is MessageEditState.None
     val scope = rememberCoroutineScope()
     val hasOlderContent by remember {
@@ -79,7 +79,7 @@ fun MessageList(
                 } else {
                     MessageBubble(
                         message = message,
-                        canEdit = message.canEdit && !state.isGenerating && !state.changingBranch,
+                        canEdit = message.canEdit && !state.isGenerating && !state.changingBranch && !state.imageBusy,
                         onCopyText = onCopyText,
                         onEdit = { onAction(ActiveChatAction.EditMessageClicked(message.id)) },
                         onBranch = if (canChangeBranch) ({ onAction(ActiveChatAction.BranchMessageClicked(message.id)) }) else null,

@@ -1,6 +1,8 @@
 package data.local.room
 
+import androidx.room.Embedded
 import androidx.room.Entity
+import domain.model.ImageAttachment
 import androidx.room.ForeignKey
 import androidx.room.Index
 import androidx.room.PrimaryKey
@@ -36,4 +38,5 @@ data class MessageEntity(
 
     val createdAtMillis: Long,
     val parentId: String? = null,
+    @Embedded(prefix = "image_") val attachment: ImageAttachment? = null,
 )

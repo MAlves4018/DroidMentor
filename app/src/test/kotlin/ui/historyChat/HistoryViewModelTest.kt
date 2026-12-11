@@ -149,14 +149,14 @@ class HistoryViewModelTest {
 
         assertEquals(
             "Unable to open conversation.",
-            vm.uiState.value.errorMessage
+            vm.uiState.value.operationError
         )
 
         assertNull(confirmDelete(vm, " "))
 
         assertEquals(
             "Unable to delete conversation.",
-            vm.uiState.value.errorMessage
+            vm.uiState.value.operationError
         )
     }
 
@@ -251,7 +251,7 @@ class HistoryViewModelTest {
 
         assertEquals(
             "Unable to delete conversation.",
-            vm.uiState.value.errorMessage
+            vm.uiState.value.operationError
         )
 
         assertEquals(listOf(a), repository.conversations)
@@ -671,11 +671,13 @@ class HistoryViewModelTest {
         val repo = FakeConversationRepository(listOf(a))
 
         val failed = object : ConversationRepository by repo {
+            private var renameAttempts = 0
             override suspend fun rename(
                 id: ConversationId,
                 title: String
             ) {
-                error("Rename failed")
+                if (renameAttempts++ == 0) error("Rename failed")
+                repo.rename(id, title)
             }
         }
 
@@ -687,10 +689,17 @@ class HistoryViewModelTest {
 
         assertEquals(
             "Unable to rename conversation.",
-            vm.uiState.value.errorMessage
+            vm.uiState.value.operationError
         )
 
         assertNull(repo.findMetadata(a.id)?.customTitle)
+        assertNull(vm.uiState.value.errorMessage)
+        assertEquals(listOf("A"), summaries(vm).map { it.id })
+        assertEquals("New title", vm.uiState.value.pendingRename?.title)
+        vm.onAction(ChatHistoryAction.ConfirmRename)
+        assertEquals("New title", repo.findMetadata(a.id)?.customTitle)
+        assertNull(vm.uiState.value.pendingRename)
+        assertNull(vm.uiState.value.operationError)
     }
 
     // Pin tests
@@ -800,11 +809,13 @@ class HistoryViewModelTest {
         val repo = FakeConversationRepository(listOf(a))
 
         val failed = object : ConversationRepository by repo {
+            private var pinAttempts = 0
             override suspend fun setPinned(
                 id: ConversationId,
                 isPinned: Boolean
             ) {
-                error("Pin failed")
+                if (pinAttempts++ == 0) error("Pin failed")
+                repo.setPinned(id, isPinned)
             }
         }
 
@@ -816,10 +827,17 @@ class HistoryViewModelTest {
 
         assertEquals(
             "Unable to update pin status.",
-            vm.uiState.value.errorMessage
+            vm.uiState.value.operationError
         )
 
         assertFalse(repo.findMetadata(a.id)!!.isPinned)
+        assertNull(vm.uiState.value.errorMessage)
+        assertEquals(listOf("A"), summaries(vm).map { it.id })
+        vm.onAction(ChatHistoryAction.DismissOperationError)
+        assertNull(vm.uiState.value.operationError)
+        vm.onAction(ChatHistoryAction.SetConversationPinned("A", true))
+        assertTrue(repo.findMetadata(a.id)!!.isPinned)
+        assertNull(vm.uiState.value.operationError)
     }
 
     // Date grouping tests

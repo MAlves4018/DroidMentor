@@ -21,15 +21,17 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import ui.chat.ActiveChatTestTags
+import ui.chat.components.message.ImageAttachmentPreview
 import ui.chat.model.ChatAttachmentUi
 import ui.theme.DroidMentorUiTokens
 
-/** Compact staged-attachment representation used before the real file pipeline exists. */
+/** Compact staged-image preview and remove action. */
 @Composable
 fun AttachmentDraft(
     attachment: ChatAttachmentUi,
     onRemove: () -> Unit,
     modifier: Modifier = Modifier,
+    enabled: Boolean = true,
 ) {
     val shape = RoundedCornerShape(13.dp)
 
@@ -42,7 +44,7 @@ fun AttachmentDraft(
             .testTag(ActiveChatTestTags.ATTACHMENT_DRAFT),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(
+        attachment.image?.let { ImageAttachmentPreview(it) } ?: Icon(
             imageVector = Icons.Filled.AttachFile,
             contentDescription = null,
             modifier = Modifier.size(17.dp),
@@ -61,6 +63,7 @@ fun AttachmentDraft(
 
         IconButton(
             onClick = onRemove,
+            enabled = enabled,
             modifier = Modifier
                 .size(DroidMentorUiTokens.ComposerActionTouch)
                 .testTag(ActiveChatTestTags.REMOVE_ATTACHMENT_ACTION),

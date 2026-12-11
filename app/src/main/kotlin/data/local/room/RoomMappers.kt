@@ -15,7 +15,8 @@ fun MessageEntity.toDomain(): Message =
         id = MessageId(id),
         role = Role.valueOf(role),
         content = content,
-        sequence = sequence
+        sequence = sequence,
+        attachment = attachment
     )
 
 internal fun MessageEntity.toBranchNode() =
@@ -59,5 +60,6 @@ fun Message.toEntity(
         role = role.name,
         content = content,
         sequence = sequence,
-        createdAtMillis = createdAtMillis
+        createdAtMillis = createdAtMillis,
+        attachment = attachment
     )

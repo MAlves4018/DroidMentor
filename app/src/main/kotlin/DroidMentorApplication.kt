@@ -11,6 +11,9 @@ import data.local.room.DroidMentorDatabase
 import data.local.room.BRANCHING_MIGRATION
 import data.local.room.INDEPENDENT_BRANCHES_MIGRATION
 import data.local.room.HISTORY_ORGANIZATION_MIGRATION
+import data.local.room.IMAGE_ATTACHMENT_MIGRATION
+import data.local.image.ImageFileStore
+import platform.image.AndroidImageInspector
 import data.repository.RoomConversationRepository
 import domain.provider.MentorProvider
 import domain.repository.ConversationRepository
@@ -32,12 +35,15 @@ class DroidMentorApplication : Application() {
         ).addMigrations(
             BRANCHING_MIGRATION,
             INDEPENDENT_BRANCHES_MIGRATION,
-            HISTORY_ORGANIZATION_MIGRATION
+            HISTORY_ORGANIZATION_MIGRATION,
+            IMAGE_ATTACHMENT_MIGRATION
         ).build()
     }
 
+    val imageFiles by lazy { ImageFileStore(File(noBackupFilesDir, "message-images"), AndroidImageInspector) }
+
     val conversations: ConversationRepository by lazy {
-        RoomConversationRepository(database)
+        RoomConversationRepository(database, imageFiles)
     }
 
     // Single DataStore per file.
@@ -77,6 +83,7 @@ class DroidMentorApplication : Application() {
         GeminiMentorProvider(
             client = geminiHttpClient,
             connectivityChecker = connectivityChecker,
+            imageReader = imageFiles::read,
         )
     }
 
@@ -85,6 +92,7 @@ class DroidMentorApplication : Application() {
         GeminiStreamingMentorProvider(
             client = geminiHttpClient,
             connectivityChecker = connectivityChecker,
+            imageReader = imageFiles::read,
         )
     }
 
