@@ -23,6 +23,13 @@ data class ConversationEntity(
     val isActive: Boolean = false,
     val activeHeadId: String? = null,
     val branchTitle: String? = null,
-    @ColumnInfo(defaultValue = "0") val isDeleted: Boolean = false,
-)
 
+    @ColumnInfo(defaultValue = "0")
+    val isDeleted: Boolean = false,
+
+    val customTitle: String? = null,
+
+    @ColumnInfo(defaultValue = "0")
+    val isPinned: Boolean = false,
+
+    )

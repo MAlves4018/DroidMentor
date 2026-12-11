@@ -5,6 +5,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import ui.common.MentorEmpty
 import ui.common.MentorError
 import ui.common.MentorLoading
@@ -17,32 +18,63 @@ fun ChatHistoryScreen(
     isLoading: Boolean,
     errorMessage: String?,
     onAction: (ChatHistoryAction) -> Unit,
-    onSearch: () -> Unit,
     onSettings: () -> Unit,
     onAbout: () -> Unit,
     modifier: Modifier = Modifier,
     pendingDeletion: ConversationSummary? = null,
     onTitleClick: () -> Unit = {},
     showSearch: Boolean = true,
-) {
+
+    // History organization
+    searchQuery: String = "",
+    hasNoSearchResults: Boolean = false,
+    pendingRename: ConversationRenameState? = null,
+
+    ) {
     Surface(
         modifier = modifier.fillMaxSize(),
         color = MaterialTheme.colorScheme.surface
     ) {
-        Column(modifier = Modifier.fillMaxSize()) {
+        Column(
+            modifier = Modifier.fillMaxSize()
+        ) {
+
+            // History header
 
             HistoryDrawerHeader(
                 onNewChat = {
-                    onAction(ChatHistoryAction.NewConversation)
+                    onAction(
+                        ChatHistoryAction.NewConversation
+                    )
                 },
                 onTitleClick = onTitleClick
             )
 
+            // Global conversation search
+
             if (showSearch) {
-                HistoryOrganizationArea(onSearch = onSearch)
+                HistoryOrganizationArea(
+                    searchQuery = searchQuery,
+
+                    onQueryChange = { query ->
+                        onAction(
+                            ChatHistoryAction.SearchQueryChanged(query)
+                        )
+                    },
+
+                    onClearSearch = {
+                        onAction(
+                            ChatHistoryAction.ClearSearch
+                        )
+                    }
+                )
             }
 
-            Box(modifier = Modifier.weight(1f)) {
+            // Main History content
+
+            Box(
+                modifier = Modifier.weight(1f)
+            ) {
                 when {
                     isLoading -> {
                         MentorLoading(
@@ -54,10 +86,17 @@ fun ChatHistoryScreen(
                         MentorError(message = errorMessage)
                     }
 
-                    groups.all { it.conversations.isEmpty() } -> {
+                    hasNoSearchResults -> {
                         MentorEmpty(
-                            message = "No conversations yet."
+                            message = "No conversations found.",
+                            modifier = Modifier.testTag(
+                                HistoryTestTags.NO_SEARCH_RESULTS
+                            )
                         )
+                    }
+
+                    groups.all { it.conversations.isEmpty() } -> {
+                        MentorEmpty(message = "No conversations yet.")
                     }
 
                     else -> {
@@ -70,20 +109,61 @@ fun ChatHistoryScreen(
                 }
             }
 
+            // History footer
+
             HistoryDrawerFooter(
                 onSettings = onSettings,
                 onAbout = onAbout
             )
         }
     }
+
+    // Conversation deletion dialog
+
     pendingDeletion?.let { pending ->
         MentorConfirmationDialog(
             title = "Delete conversation?",
             message = "Are you sure you want to delete \"${pending.title}\"?",
             confirmText = "Delete",
             dismissText = "Cancel",
-            onConfirm = { onAction(ChatHistoryAction.ConfirmDeleteConversation) },
-            onDismiss = { onAction(ChatHistoryAction.CancelDeleteConversation) },
+
+            onConfirm = {
+                onAction(
+                    ChatHistoryAction.ConfirmDeleteConversation
+                )
+            },
+
+            onDismiss = {
+                onAction(
+                    ChatHistoryAction.CancelDeleteConversation
+                )
+            }
+        )
+    }
+
+    // Conversation rename dialog
+
+    pendingRename?.let { pending ->
+        RenameConversationDialog(
+            state = pending,
+
+            onTitleChange = { title ->
+                onAction(
+                    ChatHistoryAction.RenameTitleChanged(title)
+                )
+            },
+
+            onConfirm = {
+                onAction(
+                    ChatHistoryAction.ConfirmRename
+                )
+            },
+
+            onDismiss = {
+                onAction(
+                    ChatHistoryAction.CancelRename
+                )
+            }
         )
     }
 }

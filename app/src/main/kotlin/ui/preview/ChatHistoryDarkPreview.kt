@@ -14,13 +14,17 @@ import ui.theme.DroidMentorTheme
 @Composable
 fun ChatHistoryDarkPreview() {
     val state = HistoryPreviewFixtures.populated
+
     DroidMentorTheme(darkTheme = true) {
         ChatHistoryScreen(
             groups = state.groups,
             isLoading = state.isLoading,
             errorMessage = state.errorMessage,
+            pendingDeletion = state.pendingDeletion,
+            pendingRename = state.pendingRename,
+            searchQuery = state.searchQuery,
+            hasNoSearchResults = state.hasNoSearchResults,
             onAction = {},
-            onSearch = {},
             onSettings = {},
             onAbout = {},
             onTitleClick = {},

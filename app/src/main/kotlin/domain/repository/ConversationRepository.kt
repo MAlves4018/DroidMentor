@@ -1,7 +1,7 @@
-
 package domain.repository
 
 import domain.model.Conversation
+import domain.model.ConversationMetadata
 import domain.model.identity.ConversationId
 import domain.model.identity.MessageId
 
@@ -10,16 +10,34 @@ interface ConversationRepository {
     val conversations: List<Conversation>
     val activeId: ConversationId?
 
+    val conversationMetadata: Map<ConversationId, ConversationMetadata>
+
     suspend fun initialize()
 
     fun find(id: ConversationId): Conversation?
 
-    val supportsBranching: Boolean get() = false
-    // A retained owned message can have a sequence beyond the visible head.
-    fun nextSequence(conversation: Conversation): Long = conversation.nextSequence
+    fun findMetadata(id: ConversationId): ConversationMetadata? =
+        conversationMetadata[id]
 
-    suspend fun branchFrom(expected: Conversation, target: MessageId): Conversation =
+    suspend fun rename(id: ConversationId, title: String)
+
+    suspend fun setPinned(id: ConversationId, isPinned: Boolean)
+
+    // Conversation branching
+
+    val supportsBranching: Boolean get() = false
+
+    // A retained owned message can have a sequence beyond the visible head.
+    fun nextSequence(conversation: Conversation): Long =
+        conversation.nextSequence
+
+    suspend fun branchFrom(
+        expected: Conversation,
+        target: MessageId
+    ): Conversation =
         error("Branching is not supported by this repository")
+
+    // Conversation management
 
     suspend fun create(): Conversation
 

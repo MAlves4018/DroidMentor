@@ -2,6 +2,7 @@ package data.local.room
 
 import domain.branching.BranchNode
 import domain.model.Conversation
+import domain.model.ConversationMetadata
 import domain.model.Message
 import domain.model.Role
 import domain.model.identity.ConversationId
@@ -17,7 +18,20 @@ fun MessageEntity.toDomain(): Message =
         sequence = sequence
     )
 
-internal fun MessageEntity.toBranchNode() = BranchNode(toDomain(), parentId?.let(::MessageId), ConversationId(conversationId))
+internal fun MessageEntity.toBranchNode() =
+    BranchNode(
+        toDomain(),
+        parentId?.let(::MessageId),
+        ConversationId(conversationId)
+    )
+
+fun ConversationEntity.toMetadata(): ConversationMetadata =
+    ConversationMetadata(
+        conversationId = ConversationId(id),
+        lastActivityAt = updatedAtMillis,
+        customTitle = customTitle,
+        isPinned = isPinned
+    )
 
 // Domain -> Room
 

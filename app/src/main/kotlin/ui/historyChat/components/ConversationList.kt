@@ -10,16 +10,18 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import ui.historyChat.ChatHistoryAction
-import ui.historyChat.ConversationSummary
 
 @Composable
 fun ConversationList(
     groups: List<ConversationGroup>,
     onAction: (ChatHistoryAction) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
 ) {
     LazyColumn(modifier = modifier) {
-        item {
+
+        // Conversation section
+
+        item(key = "chats_section") {
             Text(
                 text = "CHATS",
                 modifier = Modifier.padding(
@@ -33,7 +35,12 @@ fun ConversationList(
             )
         }
 
-        groups.filter { it.conversations.isNotEmpty() }.forEach { group ->
+        // Conversation groups
+
+        groups.filter {
+            it.conversations.isNotEmpty()
+        }.forEach { group ->
+
             item(key = "header_${group.title}") {
                 Text(
                     text = group.title.uppercase(),
@@ -52,16 +59,40 @@ fun ConversationList(
                 items = group.conversations,
                 key = { it.id }
             ) { conversation ->
+
                 ConversationItem(
                     conversation = conversation,
+
                     onOpen = {
                         onAction(
-                            ChatHistoryAction.OpenConversation(conversation.id)
+                            ChatHistoryAction.OpenConversation(
+                                conversation.id
+                            )
                         )
                     },
+
                     onDelete = {
                         onAction(
-                            ChatHistoryAction.RequestDeleteConversation(conversation.id)
+                            ChatHistoryAction.RequestDeleteConversation(
+                                conversation.id
+                            )
+                        )
+                    },
+
+                    onRename = {
+                        onAction(
+                            ChatHistoryAction.RequestRenameConversation(
+                                conversation.id
+                            )
+                        )
+                    },
+
+                    onSetPinned = { isPinned ->
+                        onAction(
+                            ChatHistoryAction.SetConversationPinned(
+                                conversationId = conversation.id,
+                                isPinned = isPinned
+                            )
                         )
                     }
                 )

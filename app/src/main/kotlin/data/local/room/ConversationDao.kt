@@ -11,7 +11,7 @@ interface ConversationDao {
     @Query("""
         SELECT * FROM conversations
         WHERE isDeleted = 0
-        ORDER BY updatedAtMillis DESC, id ASC
+        ORDER BY isPinned DESC, updatedAtMillis DESC, id ASC
     """)
     fun observeAll(): Flow<List<ConversationEntity>>
 
@@ -39,6 +39,20 @@ interface ConversationDao {
         WHERE id = :id
     """)
     suspend fun updateTimestamp(id: String, timestamp: Long): Int
+
+    @Query("""
+        UPDATE conversations
+        SET customTitle = :title
+        WHERE id = :id AND isDeleted = 0
+    """)
+    suspend fun rename(id: String, title: String): Int
+
+    @Query("""
+        UPDATE conversations
+        SET isPinned = :isPinned
+        WHERE id = :id AND isDeleted = 0
+    """)
+    suspend fun setPinned(id: String, isPinned: Boolean): Int
 
     // Never cascade-delete rows still used by a visible conversation.
     @Query("DELETE FROM conversations WHERE id = :id AND isDeleted = 1 AND NOT EXISTS (SELECT 1 FROM messages WHERE conversationId = :id)")
