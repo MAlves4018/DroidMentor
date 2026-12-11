@@ -1,11 +1,15 @@
-
 package ui.navigation
 
 import domain.model.identity.ConversationId
+import domain.model.identity.ProjectId
 
 sealed interface NavigationAction {
 
     data object NewChat : NavigationAction
+
+    data class NewChatInProject(
+        val projectId: ProjectId
+    ) : NavigationAction
 
     data object OpenTitle : NavigationAction
 

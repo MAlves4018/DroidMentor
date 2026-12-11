@@ -3,17 +3,19 @@ package ui.historyChat
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.snapshotFlow
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import domain.model.identity.ConversationId
 import domain.repository.ConversationRepository
 import kotlinx.coroutines.flow.collect
-import ui.navigation.NavigationAction
-import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.launch
+import ui.navigation.NavigationAction
 
-/** Compose host: adapts the current snapshot-backed repository to a testable ViewModel. */
+/**
+ * Connects the History ViewModel, repository and navigation.
+ */
 @Composable
 fun HistoryNavigation(
     onNavigate: (NavigationAction) -> Unit,
@@ -24,13 +26,21 @@ fun HistoryNavigation(
         key = "droidmentor-history",
         factory = HistoryViewModelFactory(repository),
     )
+
     val state by model.uiState.collectAsStateWithLifecycle()
 
-    // Transitional ARCH-001 adapter: InMemoryConversationRepository uses Compose snapshots.
-    // Replace this with repository Flow collection once the shared boundary supports it.
+    // Observe conversation, metadata and project changes.
+
     LaunchedEffect(repository, model) {
-        snapshotFlow { repository.conversations.toList() to repository.activeId }
-            .collect { model.refresh() }
+        snapshotFlow {
+            Triple(
+                repository.conversations.toList(),
+                repository.activeId,
+                repository.conversationMetadata.toMap()
+            ) to repository.projects.toList()
+        }.collect {
+            model.refresh()
+        }
     }
 
     val scope = rememberCoroutineScope()
@@ -38,6 +48,7 @@ fun HistoryNavigation(
     val dispatch: (ChatHistoryAction) -> Unit = { action ->
         scope.launch {
             when (val effect = model.onAction(action)) {
+
                 is HistoryEffect.Navigate ->
                     onNavigate(effect.action)
 
@@ -54,11 +65,33 @@ fun HistoryNavigation(
         isLoading = state.isLoading,
         errorMessage = state.errorMessage,
         pendingDeletion = state.pendingDeletion,
+
         onAction = dispatch,
-        onSearch = {}, // Search remains a deferred optional feature.
-        showSearch = false, // Do not expose an action that does nothing.
-        onSettings = { dispatch(ChatHistoryAction.OpenSettings) },
-        onAbout = { dispatch(ChatHistoryAction.OpenAbout) },
-        onTitleClick = { dispatch(ChatHistoryAction.OpenTitle) },
+
+        onSettings = {
+            dispatch(ChatHistoryAction.OpenSettings)
+        },
+
+        onAbout = {
+            dispatch(ChatHistoryAction.OpenAbout)
+        },
+
+        onTitleClick = {
+            dispatch(ChatHistoryAction.OpenTitle)
+        },
+
+        // History organization
+
+        showSearch = true,
+        searchQuery = state.searchQuery,
+        hasNoSearchResults = state.hasNoSearchResults,
+        pendingRename = state.pendingRename,
+
+        // Project organization
+
+        projects = state.projects,
+        pendingProjectName = state.pendingProjectName,
+        pendingProjectDeletion = state.pendingProjectDeletion,
+        pendingMoveConversation = state.pendingMoveConversation
     )
 }

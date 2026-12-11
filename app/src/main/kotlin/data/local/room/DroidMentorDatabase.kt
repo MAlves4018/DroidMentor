@@ -6,9 +6,10 @@ import androidx.room.RoomDatabase
 @Database(
     entities = [
         ConversationEntity::class,
-        MessageEntity::class
+        MessageEntity::class,
+        ProjectEntity::class
     ],
-    version = 3,
+    version = 5,
     exportSchema = true
 )
 abstract class DroidMentorDatabase : RoomDatabase() {
@@ -16,6 +17,8 @@ abstract class DroidMentorDatabase : RoomDatabase() {
     abstract fun conversationDao(): ConversationDao
 
     abstract fun messageDao(): MessageDao
+
+    abstract fun projectDao(): ProjectDao
 
     companion object {
         const val DATABASE_NAME = "droidmentor.db"

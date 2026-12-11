@@ -137,7 +137,7 @@ class DB002PersistedHistoryUiTest {
     private fun scrollToHistoryConversation(id: ConversationId) {
         // Both History and Active Chat have keyed LazyColumns. Active Chat's
         // list is already tagged, so exclude it without modifying production.
-        composeRule.onNode(historyListMatcher()).performScrollToKey(id.value)
+        composeRule.onNode(historyListMatcher()).performScrollToKey("conversation_${id.value}")
     }
 
     private fun recreateWithStoredSelection() {

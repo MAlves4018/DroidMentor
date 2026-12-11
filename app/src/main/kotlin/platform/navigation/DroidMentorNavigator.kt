@@ -48,7 +48,7 @@ class DroidMentorNavigator(
     suspend fun removeConversation(id: ConversationId) {
         backStack.removeAll {
             it is DroidMentorDestination.ActiveChat &&
-                it.conversationId == id
+                    it.conversationId == id
         }
 
         if (backStack.isEmpty()) {
@@ -89,10 +89,30 @@ class DroidMentorNavigator(
 
     suspend fun handle(action: NavigationAction) {
         when (action) {
+
             NavigationAction.NewChat -> {
                 closeHistory()
 
                 val conversation = repository.create()
+
+                navigate(
+                    DroidMentorDestination.ActiveChat(
+                        conversation.id
+                    )
+                )
+            }
+
+            is NavigationAction.NewChatInProject -> {
+                // Ignore navigation requests for missing projects.
+                if (repository.findProject(action.projectId) == null) {
+                    return
+                }
+
+                val conversation = repository.createInProject(
+                    action.projectId
+                )
+
+                closeHistory()
 
                 navigate(
                     DroidMentorDestination.ActiveChat(
@@ -112,7 +132,12 @@ class DroidMentorNavigator(
 
             is NavigationAction.OpenConversation -> {
                 if (action.fromConversationId != null &&
-                    currentDestination != DroidMentorDestination.ActiveChat(action.fromConversationId)) return
+                    currentDestination !=
+                    DroidMentorDestination.ActiveChat(
+                        action.fromConversationId
+                    )
+                ) return
+
                 closeHistory()
 
                 if (!repository.activate(action.conversationId)) {
@@ -234,8 +259,8 @@ class DroidMentorNavigator(
                     // Last surviving conversation in Android saved routes.
                     val lastSurvivingChat = destinations
                         .filterIsInstance<
-                            DroidMentorDestination.ActiveChat
-                        >()
+                                DroidMentorDestination.ActiveChat
+                                >()
                         .lastOrNull()
                         ?.conversationId
 
@@ -253,33 +278,30 @@ class DroidMentorNavigator(
 
                     val savedForegroundWasRemoved =
                         lastSavedChat != null &&
-                            repository.find(lastSavedChat) == null
+                                repository.find(lastSavedChat) == null
 
                     // Do not infer a resume if the saved navigation
                     // explicitly returned to Title after that chat.
                     val returnedToTitleAfterSavedChat =
                         lastSavedChatIndex >= 0 &&
-                            routes.drop(lastSavedChatIndex + 1)
-                                .contains("title")
+                                routes.drop(lastSavedChatIndex + 1)
+                                    .contains("title")
 
                     // Room takes priority when it has a valid active chat.
-                    
-                    // Preserve the existing navigation fallback only
-                    // when the saved foreground chat was deleted and
-                    // the saved stack did not subsequently return to Title.
+                    // Preserve the existing fallback when the saved
+                    // foreground conversation was deleted.
                     val targetActive = persistedActive ?:
-                        if (
-                            savedForegroundWasRemoved &&
-                            !returnedToTitleAfterSavedChat
-                        ) {
-                            lastSurvivingChat
-                        } else {
-                            null
-                        }
+                    if (
+                        savedForegroundWasRemoved &&
+                        !returnedToTitleAfterSavedChat
+                    ) {
+                        lastSurvivingChat
+                    } else {
+                        null
+                    }
 
                     // Keep the saved stack when its last surviving
                     // conversation already agrees with the target.
-                    
                     // Otherwise, rebuild the stack with Title as root,
                     // the selected conversation, and trailing
                     // Settings/About screens.
@@ -299,7 +321,7 @@ class DroidMentorNavigator(
                                 addAll(
                                     destinations.takeLastWhile {
                                         it == DroidMentorDestination.Settings ||
-                                            it == DroidMentorDestination.About
+                                                it == DroidMentorDestination.About
                                     }
                                 )
                             }
@@ -338,11 +360,11 @@ fun rememberDroidMentorNavigator(
         DroidMentorNavigator(
             initialBackStack =
                 listOf(DroidMentorDestination.Title) +
-                    listOfNotNull(
-                        resume?.let {
-                            DroidMentorDestination.ActiveChat(it)
-                        }
-                    ),
+                        listOfNotNull(
+                            resume?.let {
+                                DroidMentorDestination.ActiveChat(it)
+                            }
+                        ),
             repository = repository,
         )
     }

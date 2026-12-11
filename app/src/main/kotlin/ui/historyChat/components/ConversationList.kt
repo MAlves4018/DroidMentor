@@ -10,16 +10,32 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import ui.historyChat.ChatHistoryAction
-import ui.historyChat.ConversationSummary
+import ui.historyChat.ProjectSummary
 
 @Composable
 fun ConversationList(
     groups: List<ConversationGroup>,
     onAction: (ChatHistoryAction) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    projects: List<ProjectSummary> = emptyList(),
+    isSearching: Boolean = false,
 ) {
     LazyColumn(modifier = modifier) {
-        item {
+
+        // Project organization
+
+        if (!isSearching) {
+            item(key = "projects_section") {
+                ProjectList(
+                    projects = projects,
+                    onAction = onAction
+                )
+            }
+        }
+
+        // Conversation section
+
+        item(key = "chats_section") {
             Text(
                 text = "CHATS",
                 modifier = Modifier.padding(
@@ -33,7 +49,34 @@ fun ConversationList(
             )
         }
 
-        groups.filter { it.conversations.isNotEmpty() }.forEach { group ->
+        // Empty independent History
+
+        if (!isSearching &&
+            groups.all { it.conversations.isEmpty() }
+        ) {
+            item(key = "empty_chats") {
+                Text(
+                    text = if (projects.isEmpty()) {
+                        "No conversations yet."
+                    } else {
+                        "No independent conversations yet."
+                    },
+                    modifier = Modifier.padding(
+                        horizontal = 16.dp,
+                        vertical = 12.dp
+                    ),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+
+        // Conversation groups
+
+        groups.filter {
+            it.conversations.isNotEmpty()
+        }.forEach { group ->
+
             item(key = "header_${group.title}") {
                 Text(
                     text = group.title.uppercase(),
@@ -50,18 +93,50 @@ fun ConversationList(
 
             items(
                 items = group.conversations,
-                key = { it.id }
+                key = { "conversation_${it.id}" }
             ) { conversation ->
+
                 ConversationItem(
                     conversation = conversation,
+
                     onOpen = {
                         onAction(
-                            ChatHistoryAction.OpenConversation(conversation.id)
+                            ChatHistoryAction.OpenConversation(
+                                conversation.id
+                            )
                         )
                     },
+
                     onDelete = {
                         onAction(
-                            ChatHistoryAction.RequestDeleteConversation(conversation.id)
+                            ChatHistoryAction.RequestDeleteConversation(
+                                conversation.id
+                            )
+                        )
+                    },
+
+                    onRename = {
+                        onAction(
+                            ChatHistoryAction.RequestRenameConversation(
+                                conversation.id
+                            )
+                        )
+                    },
+
+                    onSetPinned = { isPinned ->
+                        onAction(
+                            ChatHistoryAction.SetConversationPinned(
+                                conversationId = conversation.id,
+                                isPinned = isPinned
+                            )
+                        )
+                    },
+
+                    onMove = {
+                        onAction(
+                            ChatHistoryAction.RequestMoveConversation(
+                                conversation.id
+                            )
                         )
                     }
                 )
