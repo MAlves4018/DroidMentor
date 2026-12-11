@@ -1,50 +1,73 @@
 package ui.historyChat.components
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.Icon
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
+import ui.historyChat.HistoryTestTags
 
 /**
- * Search action shown below New Chat.
+ * Search field shown below New Chat.
  */
 @Composable
 fun HistoryOrganizationArea(
-    onSearch: () -> Unit,
+    searchQuery: String,
+    onQueryChange: (String) -> Unit,
+    onClearSearch: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    TextButton(
-        onClick = onSearch,
+    OutlinedTextField(
+        value = searchQuery,
+        onValueChange = onQueryChange,
+
         modifier = modifier
             .fillMaxWidth()
-            .padding(start = 16.dp, end = 12.dp)
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
+            .padding(horizontal = 12.dp, vertical = 8.dp)
+            .testTag(HistoryTestTags.SEARCH_FIELD),
+
+        placeholder = {
+            Text("Search chats")
+        },
+
+        leadingIcon = {
             Icon(
                 imageVector = Icons.Filled.Search,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.size(19.dp),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(20.dp)
             )
-            Text(
-                text = "Search chats",
-                color = MaterialTheme.colorScheme.onSurface
-            )
-        }
-    }
+        },
+
+        trailingIcon = {
+            if (searchQuery.isNotEmpty()) {
+                IconButton(
+                    onClick = onClearSearch,
+                    modifier = Modifier.testTag(
+                        HistoryTestTags.CLEAR_SEARCH_BUTTON
+                    )
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Close,
+                        contentDescription = "Clear search"
+                    )
+                }
+            }
+        },
+
+        singleLine = true,
+        textStyle = MaterialTheme.typography.bodyMedium,
+        shape = RoundedCornerShape(12.dp)
+    )
 }

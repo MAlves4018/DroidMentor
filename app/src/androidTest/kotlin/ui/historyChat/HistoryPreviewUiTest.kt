@@ -9,27 +9,48 @@ import ui.theme.DroidMentorTheme
 
 /** Verifies that the same immutable fixtures used by the previews render distinct states. */
 class HistoryPreviewUiTest {
-    @get:Rule val composeRule = createComposeRule()
 
-    @Test fun populatedPreviewRendersKnownConversations() {
+    @get:Rule
+    val composeRule = createComposeRule()
+
+    @Test
+    fun populatedPreviewRendersKnownConversations() {
         render(HistoryPreviewFixtures.populated)
-        composeRule.onNodeWithText("Jetpack Compose Navigation").assertExists()
-        composeRule.onNodeWithText("Understanding Kotlin Coroutines").assertExists()
+
+        composeRule
+            .onNodeWithText("Jetpack Compose Navigation")
+            .assertExists()
+
+        composeRule
+            .onNodeWithText("Understanding Kotlin Coroutines")
+            .assertExists()
     }
 
-    @Test fun emptyPreviewRendersEmptyNotice() {
+    @Test
+    fun emptyPreviewRendersEmptyNotice() {
         render(HistoryPreviewFixtures.empty)
-        composeRule.onNodeWithText("No conversations yet.").assertExists()
+
+        composeRule
+            .onNodeWithText("No conversations yet.")
+            .assertExists()
     }
 
-    @Test fun loadingPreviewRendersProgressNotice() {
+    @Test
+    fun loadingPreviewRendersProgressNotice() {
         render(HistoryPreviewFixtures.loading)
-        composeRule.onNodeWithText("Loading conversations...").assertExists()
+
+        composeRule
+            .onNodeWithText("Loading conversations...")
+            .assertExists()
     }
 
-    @Test fun errorPreviewRendersErrorNotice() {
+    @Test
+    fun errorPreviewRendersErrorNotice() {
         render(HistoryPreviewFixtures.error)
-        composeRule.onNodeWithText("Unable to load conversations.").assertExists()
+
+        composeRule
+            .onNodeWithText("Unable to load conversations.")
+            .assertExists()
     }
 
     private fun render(state: HistoryUiState) {
@@ -39,8 +60,11 @@ class HistoryPreviewUiTest {
                     groups = state.groups,
                     isLoading = state.isLoading,
                     errorMessage = state.errorMessage,
+                    pendingDeletion = state.pendingDeletion,
+                    pendingRename = state.pendingRename,
+                    searchQuery = state.searchQuery,
+                    hasNoSearchResults = state.hasNoSearchResults,
                     onAction = {},
-                    onSearch = {},
                     onSettings = {},
                     onAbout = {},
                 )

@@ -10,6 +10,7 @@ import data.settings.DataStoreSettingsRepository
 import data.local.room.DroidMentorDatabase
 import data.local.room.BRANCHING_MIGRATION
 import data.local.room.INDEPENDENT_BRANCHES_MIGRATION
+import data.local.room.HISTORY_ORGANIZATION_MIGRATION
 import data.repository.RoomConversationRepository
 import domain.provider.MentorProvider
 import domain.repository.ConversationRepository
@@ -28,7 +29,11 @@ class DroidMentorApplication : Application() {
             applicationContext,
             DroidMentorDatabase::class.java,
             DroidMentorDatabase.DATABASE_NAME
-        ).addMigrations(BRANCHING_MIGRATION, INDEPENDENT_BRANCHES_MIGRATION).build()
+        ).addMigrations(
+            BRANCHING_MIGRATION,
+            INDEPENDENT_BRANCHES_MIGRATION,
+            HISTORY_ORGANIZATION_MIGRATION
+        ).build()
     }
 
     val conversations: ConversationRepository by lazy {
