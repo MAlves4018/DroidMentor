@@ -42,9 +42,8 @@ fun RequestFeedback(
         )
 
         state.requestState is ChatRequestState.AwaitingReply -> InlineNotice(
-            title = if (state.messages.lastOrNull()?.attachments?.isNotEmpty() == true) "Reply ready" else "Branch ready",
-            message = if (state.messages.lastOrNull()?.attachments?.isNotEmpty() == true)
-                "Generate a reply to the last message." else "Generate a reply to the last question in this branch.",
+            title = "Reply pending",
+            message = "Generate a reply to the last saved message.",
             actionLabel = "Generate reply",
             onAction = onRetry,
             modifier = feedbackModifier,

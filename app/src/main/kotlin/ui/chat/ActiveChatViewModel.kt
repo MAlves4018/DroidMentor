@@ -83,8 +83,8 @@ class ActiveChatViewModel(
     private var requestJob: Job? = null
     private var saveJob: Job? = null
     private var requestVersion = 0L
-    private var pendingUserId: MessageId? = stateHolder.currentConversation.takeIf { it.branchTitle != null || it.messages.lastOrNull()?.attachment != null }
-        ?.messages?.lastOrNull()?.takeIf { it.role == Role.USER }?.id
+    private var pendingUserId: MessageId? = stateHolder.currentConversation.messages
+        .lastOrNull()?.takeIf { it.role == Role.USER }?.id
     private val branchNavigation = MutableSharedFlow<ConversationId>(extraBufferCapacity = 1)
     val openedBranches = branchNavigation.asSharedFlow()
     private val mutableImageNotices = MutableSharedFlow<String>(extraBufferCapacity = 1)
@@ -182,26 +182,32 @@ class ActiveChatViewModel(
             ActiveChatAction.StopClicked -> stop()
 
             ActiveChatAction.ConfirmRewriteClicked -> {
-<<<<<<< Updated upstream
-=======
                 if (uiState.value.modelSelectionRequired || uiState.value.reasoningSelectionBusy) {
                     mutableImageNotices.tryEmit("Select an available model before rewriting.")
                     return
                 }
                 val confirmation = uiState.value.editState as? MessageEditState.ConfirmRewrite ?: return
                 if (stateHolder.isPersisting || saveJob?.isActive == true) return
->>>>>>> Stashed changes
                 if (!connectivityObserver.refresh()) {
                     stateHolder.setIsOnline(false)
                     mutableConnectivityNotices.tryEmit(ConnectivityNotice(false, manualCheck = true))
                     return
                 }
-                viewModelScope.launch(
+                saveJob = viewModelScope.launch(
                     start = CoroutineStart.UNDISPATCHED
                 ) {
                     val before = stateHolder.currentConversation
 
                     try {
+                        // Read the current key before any destructive local mutation.
+                        val hasKey = !settingsRepository.getApiKey().isNullOrBlank()
+                        if (uiState.value.editState != confirmation) return@launch
+                        if (!hasKey) {
+                            stateHolder.setProviderConfigured(false)
+                            stateHolder.onAction(ActiveChatAction.ReturnToEditClicked)
+                            return@launch
+                        }
+
                         // Rewrite is persisted and reloaded first.
                         stateHolder.onAction(action)
 
@@ -226,6 +232,9 @@ class ActiveChatViewModel(
                     } catch (e: CancellationException) {
                         throw e
                     } catch (_: Exception) {
+                        if (uiState.value.editState == confirmation) {
+                            stateHolder.onAction(ActiveChatAction.ReturnToEditClicked)
+                        }
                         stateHolder.setRequestState(
                             ChatRequestState.Error(ChatErrorKind.LOCAL_STORAGE)
                         )

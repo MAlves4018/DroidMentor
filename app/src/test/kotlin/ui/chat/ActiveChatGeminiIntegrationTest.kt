@@ -23,6 +23,7 @@ import test.fakes.ControlledMentorProvider
 import test.fakes.FakeConversationRepository
 import ui.chat.model.ChatErrorKind
 import ui.chat.model.ChatRequestState
+import ui.chat.model.MessageEditState
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class ActiveChatGeminiIntegrationTest {
@@ -382,6 +383,66 @@ class ActiveChatGeminiIntegrationTest {
             repository.find(second)!!.messages.size
         )
         assertEquals(second, repository.activeId)
+    }
+
+    @Test
+    fun reopenedTextConversationRetriesSavedUserWithoutDuplication() = runTest {
+        val id = ConversationId("pending-text")
+        val pending = Message(MessageId("pending-user"), Role.USER, "Saved question", 0L)
+        val repository = FakeConversationRepository(listOf(Conversation(id, listOf(pending))), id)
+        val f = Fixture(repository, id)
+        f.settings.saveApiKey("dummy-key")
+        runCurrent()
+
+        assertEquals(ChatRequestState.AwaitingReply, f.viewModel.uiState.value.requestState)
+        assertTrue(f.provider.requests.isEmpty())
+        f.viewModel.onAction(ActiveChatAction.RetryClicked)
+        runCurrent()
+        assertEquals(listOf(pending), f.messages)
+        assertEquals(listOf(pending), f.provider.requests.single().history)
+
+        f.provider.succeed(0, "Recovered")
+        runCurrent()
+        assertEquals(listOf(Role.USER, Role.MODEL), f.messages.map { it.role })
+        assertEquals(pending, f.messages.first())
+        assertEquals("Recovered", f.messages.last().content)
+        assertEquals(ChatRequestState.Idle, f.viewModel.uiState.value.requestState)
+    }
+
+    @Test
+    fun rewriteWithoutCurrentKeyPreservesHistoryAndEditedDraft() = runTest {
+        val id = ConversationId("rewrite-no-key")
+        val original = Conversation(id, listOf(
+            Message(MessageId("u1"), Role.USER, "Original question", 0L),
+            Message(MessageId("a1"), Role.MODEL, "Original answer", 1L),
+        ))
+        val repository = FakeConversationRepository(listOf(original), id)
+        val f = Fixture(repository, id)
+        f.settings.saveApiKey("dummy-key")
+        runCurrent()
+        f.viewModel.onAction(ActiveChatAction.EditMessageClicked("u1"))
+        f.viewModel.onAction(ActiveChatAction.EditDraftChanged("Replacement"))
+        f.viewModel.onAction(ActiveChatAction.SaveEditClicked)
+
+        // Remove the key without advancing the observer: the guard must read storage.
+        f.settings.removeApiKey()
+        f.viewModel.onAction(ActiveChatAction.ConfirmRewriteClicked)
+        runCurrent()
+        assertEquals(original, repository.find(id))
+        assertTrue(repository.savedIds.isEmpty())
+        assertTrue(f.provider.requests.isEmpty())
+        assertEquals(MessageEditState.Editing("u1", "Replacement"), f.viewModel.uiState.value.editState)
+        assertFalse(f.viewModel.uiState.value.providerConfigured)
+
+        f.settings.saveApiKey("dummy-key")
+        runCurrent()
+        f.viewModel.onAction(ActiveChatAction.SaveEditClicked)
+        f.viewModel.onAction(ActiveChatAction.ConfirmRewriteClicked)
+        runCurrent()
+        assertEquals(listOf("Replacement"), f.provider.requests.single().history.map { it.content })
+        f.provider.succeed(0, "New answer")
+        runCurrent()
+        assertEquals(listOf("Replacement", "New answer"), f.messages.map { it.content })
     }
 
     // New test: rewriting automatically regenerates

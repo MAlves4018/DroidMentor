@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -19,11 +20,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
-import ui.chat.components.composer.ChatComposer
 import ui.common.DroidMentorLogo
 import ui.common.DroidMentorTopBar
 
-/** The same composer geometry and reasoning placement as Chat (TIT-01..05). */
+/** Start a chat before composing; the Title screen has no sendable draft. */
+@Suppress("UNUSED_PARAMETER")
 @Composable
 fun TitleScreen(state: TitleUiState, onAction: (TitleAction) -> Unit) {
     Scaffold(
@@ -35,22 +36,12 @@ fun TitleScreen(state: TitleUiState, onAction: (TitleAction) -> Unit) {
             )
         },
         bottomBar = {
-            ChatComposer(
-                draft = state.draft,
-                onDraftChange = { onAction(TitleAction.DraftChanged(it)) },
-                canSend = false, // Title prompt handoff is not implemented; avoid a dead enabled action.
-                isGenerating = false,
-                attachmentsEnabled = false, // Optional FILE-001 is not implemented in mentor_3.
-                attachment = null,
-                onAttachClick = { onAction(TitleAction.AddAttachmentClicked) },
-                onRemoveAttachment = {},
-                supportedReasoningLevels = state.supportedReasoningLevels,
-                reasoningLevel = state.reasoningLevel,
-                onReasoningSelected = { onAction(TitleAction.ReasoningSelected(it)) },
-                onSend = { onAction(TitleAction.SendClicked) },
-                onStop = {},
+            Button(
+                onClick = { onAction(TitleAction.NewChatClicked) },
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
-            )
+            ) {
+                Text("Start a new chat")
+            }
         },
         containerColor = MaterialTheme.colorScheme.background,
     ) { padding ->
