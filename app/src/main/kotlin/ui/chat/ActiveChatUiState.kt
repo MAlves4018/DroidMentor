@@ -28,6 +28,10 @@ data class ActiveChatUiState(
     val branchingEnabled: Boolean = false,
     val changingBranch: Boolean = false,
     val imageBusy: Boolean = false,
+    val reasoningSelectionBusy: Boolean = false,
+    val modelId: String = domain.provider.GeminiModelPolicy.DEFAULT_MODEL,
+    val availableModelIds: Set<String> = emptySet(),
+    val modelSelectionRequired: Boolean = false,
 ) {
     val isGenerating: Boolean
         get() = requestState is ChatRequestState.Generating
@@ -37,6 +41,6 @@ data class ActiveChatUiState(
             (draft.isNotBlank() || attachmentDraft != null) &&
                     isOnline &&
                     providerConfigured &&
-                    !isGenerating && !changingBranch && !imageBusy &&
+                    !isGenerating && !changingBranch && !imageBusy && !reasoningSelectionBusy && !modelSelectionRequired &&
                     editState is MessageEditState.None
 }

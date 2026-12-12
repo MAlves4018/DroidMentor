@@ -4,6 +4,7 @@ import android.app.Application
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.room.Room
 import data.remote.gemini.GeminiHttpClientFactory
+import data.remote.gemini.GeminiModelCatalog
 import data.remote.gemini.GeminiMentorProvider
 import data.remote.gemini.GeminiStreamingMentorProvider
 import data.settings.DataStoreSettingsRepository
@@ -60,7 +61,10 @@ class DroidMentorApplication : Application() {
     }
 
     val settings: SettingsRepository by lazy {
-        DataStoreSettingsRepository(keyStore)
+        DataStoreSettingsRepository(keyStore, discoverModels = GeminiModelCatalog(
+            client = geminiHttpClient,
+            connectivityChecker = connectivityChecker,
+        )::listCompatibleModels)
     }
 
     val connectivityChecker: ConnectivityChecker by lazy {

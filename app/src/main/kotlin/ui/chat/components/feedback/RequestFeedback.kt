@@ -93,9 +93,9 @@ fun RequestFeedback(
                 }
                 ChatErrorKind.MODEL_UNAVAILABLE -> {
                     title = "Gemini model unavailable"
-                    message = "The configured model was not found or does not support this request."
-                    actionLabel = "Dismiss"
-                    action = onDismiss
+                    message = "Select another available model in this conversation, then retry."
+                    actionLabel = "Retry"
+                    action = onRetry
                 }
                 ChatErrorKind.INVALID_REQUEST -> {
                     title = "Request rejected by Gemini"

@@ -27,9 +27,8 @@ fun DroidMentorNavigation(
     isDarkTheme: Boolean = false,
     onToggleTheme: () -> Unit = {},
 ) {
-    val repository =
-        (LocalContext.current.applicationContext as DroidMentorApplication)
-            .conversations
+    val application = LocalContext.current.applicationContext as DroidMentorApplication
+    val repository = application.conversations
 
     var initialized by remember(repository) { mutableStateOf(false) }
     var initializationFailed by remember(repository) { mutableStateOf(false) }
@@ -97,6 +96,9 @@ fun DroidMentorNavigation(
                 navigationMutex.withLock {
                     navigator.removeConversation(id)
                     chatScopes.release(id)
+                    try { application.settings.removeGenerationOptions(id.value) }
+                    catch (e: CancellationException) { throw e }
+                    catch (_: Exception) { /* Deletion is already committed; stale options are inaccessible. */ }
                 }
             }
         },

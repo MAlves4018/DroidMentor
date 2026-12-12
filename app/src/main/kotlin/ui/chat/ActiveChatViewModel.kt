@@ -11,6 +11,9 @@ import domain.model.Role
 import domain.model.identity.ConversationId
 import domain.model.identity.MessageId
 import domain.provider.MentorResponse
+import domain.provider.ReasoningEffort
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.catch
 import domain.provider.ProviderFailure
 import domain.provider.GeminiApiErrorCategory
 import platform.connectivity.ConnectivityObserver
@@ -153,6 +156,12 @@ class ActiveChatViewModel(
                 stateHolder.setProviderConfigured(configured)
             }
         }
+        viewModelScope.launch {
+            settingsRepository.generationPreferences(conversationId.value).catch { error ->
+                if (error is CancellationException) throw error
+                mutableImageNotices.tryEmit("Could not read generation settings.")
+            }.collect { stateHolder.setGenerationPreferences(it) }
+        }
     }
 
     fun onAction(action: ActiveChatAction) {
@@ -163,6 +172,8 @@ class ActiveChatViewModel(
                 viewModelScope.launch(start = CoroutineStart.UNDISPATCHED) { stateHolder.onAction(action) }
             }
             ActiveChatAction.SendClicked -> send()
+            is ActiveChatAction.ReasoningSelected -> selectGeneration(reasoning = action.level)
+            is ActiveChatAction.ModelSelected -> selectGeneration(modelId = action.modelId)
 
             ActiveChatAction.CheckConnectivityClicked -> checkConnectivity()
 
@@ -171,6 +182,15 @@ class ActiveChatViewModel(
             ActiveChatAction.StopClicked -> stop()
 
             ActiveChatAction.ConfirmRewriteClicked -> {
+<<<<<<< Updated upstream
+=======
+                if (uiState.value.modelSelectionRequired || uiState.value.reasoningSelectionBusy) {
+                    mutableImageNotices.tryEmit("Select an available model before rewriting.")
+                    return
+                }
+                val confirmation = uiState.value.editState as? MessageEditState.ConfirmRewrite ?: return
+                if (stateHolder.isPersisting || saveJob?.isActive == true) return
+>>>>>>> Stashed changes
                 if (!connectivityObserver.refresh()) {
                     stateHolder.setIsOnline(false)
                     mutableConnectivityNotices.tryEmit(ConnectivityNotice(false, manualCheck = true))
@@ -223,6 +243,25 @@ class ActiveChatViewModel(
         }
     }
 
+    private fun selectGeneration(modelId: String? = null, reasoning: ui.chat.model.ReasoningLevelUi? = null) {
+        val state = uiState.value
+        if (!state.providerConfigured || state.isGenerating || state.changingBranch || state.imageBusy ||
+            state.reasoningSelectionBusy || state.editState !is MessageEditState.None ||
+            stateHolder.isPersisting || saveJob?.isActive == true || requestJob?.isCompleted == false ||
+            (modelId != null && modelId !in state.availableModelIds) ||
+            (reasoning != null && reasoning !in state.supportedReasoningLevels)) return
+        stateHolder.setReasoningSelectionBusy(true)
+        saveJob = viewModelScope.launch(start = CoroutineStart.UNDISPATCHED) {
+            try {
+                if (modelId != null) settingsRepository.selectModel(conversationId.value, modelId)
+                else if (reasoning != null) settingsRepository.selectReasoning(conversationId.value, ReasoningEffort.valueOf(reasoning.name))
+                stateHolder.setGenerationPreferences(settingsRepository.generationPreferences(conversationId.value).first())
+            } catch (e: CancellationException) { throw e }
+            catch (_: Exception) { mutableImageNotices.tryEmit("Could not save conversation model or reasoning.") }
+            finally { stateHolder.setReasoningSelectionBusy(false) }
+        }
+    }
+
     fun canPickImage(): Boolean = images != null && !uiState.value.isGenerating && !uiState.value.changingBranch &&
         !uiState.value.imageBusy && uiState.value.editState is MessageEditState.None && !stateHolder.isPersisting &&
         saveJob?.isActive != true && requestJob?.isCompleted != false && viewModelScope.isActive
@@ -270,6 +309,10 @@ class ActiveChatViewModel(
         saveJob = viewModelScope.launch(start = CoroutineStart.UNDISPATCHED) {
             try {
                 val branch = repository.branchFrom(expected, MessageId(messageId))
+                try {
+                    settingsRepository.copyGenerationOptions(conversationId.value, branch.id.value)
+                } catch (e: CancellationException) { throw e }
+                catch (_: Exception) { mutableImageNotices.tryEmit("Branch created; model preferences could not be copied.") }
                 branchNavigation.tryEmit(branch.id)
             } catch (e: CancellationException) {
                 // A local transaction may already have committed; refresh history, never replay navigation.
@@ -336,6 +379,10 @@ class ActiveChatViewModel(
     }
 
     private fun retry() {
+        if (uiState.value.modelSelectionRequired || uiState.value.reasoningSelectionBusy) {
+            mutableImageNotices.tryEmit("Select an available model before retrying.")
+            return
+        }
         if (!connectivityObserver.refresh()) {
             stateHolder.setIsOnline(false)
             return
@@ -446,7 +493,7 @@ class ActiveChatViewModel(
                 providerCallInProgress = true
                 var completedText: String? = null
 
-                sendMessageUseCase.generateResponse(history).collect { event ->
+                sendMessageUseCase.generateResponse(history, conversationId.value).collect { event ->
                     if (!currentCoroutineContext().isActive || version != requestVersion) {
                         throw CancellationException("Obsolete mentor request")
                     }
@@ -546,6 +593,8 @@ class ActiveChatViewModel(
             }
 
             is ProviderFailure.LocalAttachment -> ChatErrorKind.LOCAL_ATTACHMENT
+
+            ProviderFailure.ModelUnavailable -> ChatErrorKind.MODEL_UNAVAILABLE
 
             ProviderFailure.Offline ->
                 ChatErrorKind.OFFLINE

@@ -34,13 +34,14 @@ fun ReasoningSelector(
     supported: Set<ReasoningLevelUi>,
     onSelected: (ReasoningLevelUi) -> Unit,
     modifier: Modifier = Modifier,
+    enabled: Boolean = true,
 ) {
     var expanded by remember { mutableStateOf(false) }
 
     Box(modifier = modifier) {
         TextButton(
             onClick = { expanded = true },
-            enabled = supported.isNotEmpty(),
+            enabled = enabled && supported.isNotEmpty(),
             modifier = Modifier.testTag(ActiveChatTestTags.REASONING_SELECTOR),
             contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
             colors = ButtonDefaults.textButtonColors(
@@ -70,7 +71,7 @@ fun ReasoningSelector(
         }
 
         DropdownMenu(
-            expanded = expanded,
+            expanded = expanded && enabled && supported.isNotEmpty(),
             onDismissRequest = { expanded = false },
         ) {
             supported

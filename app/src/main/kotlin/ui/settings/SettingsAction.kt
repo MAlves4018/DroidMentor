@@ -8,6 +8,7 @@ sealed interface SettingsAction {
     data class ApiKeyChanged(val value: String) : SettingsAction
     data object ToggleApiKeyVisibility : SettingsAction
     data object SaveKeyClicked : SettingsAction
+    data object ValidateKeyClicked : SettingsAction
     data object RequestRemoveKeyClicked : SettingsAction
     data object CancelRemoveKeyClicked : SettingsAction
     data object RemoveKeyClicked : SettingsAction

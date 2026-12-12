@@ -58,6 +58,12 @@ fun ActiveChatScreen(
                     state.editState is MessageEditState.None,
                 attachment = state.attachmentDraft,
                 imageBusy = state.imageBusy,
+                reasoningEnabled = state.providerConfigured && !state.reasoningSelectionBusy &&
+                    !state.imageBusy && !state.changingBranch && state.editState is MessageEditState.None,
+                modelId = state.modelId,
+                availableModelIds = state.availableModelIds,
+                modelSelectionRequired = state.modelSelectionRequired,
+                onModelSelected = { onAction(ActiveChatAction.ModelSelected(it)) },
                 onAttachClick = { onAction(ActiveChatAction.AddAttachmentClicked) },
                 onRemoveAttachment = { onAction(ActiveChatAction.RemoveAttachmentClicked) },
                 supportedReasoningLevels = state.supportedReasoningLevels,

@@ -3,6 +3,7 @@ package data.remote.gemini
 import domain.model.Message
 import domain.model.ImageAttachment
 import domain.provider.MentorProvider
+import domain.provider.GenerationOptions
 import domain.provider.MentorResponse
 import domain.provider.ProviderFailure
 import io.ktor.client.HttpClient
@@ -50,18 +51,25 @@ class GeminiStreamingMentorProvider(
         history: List<Message>, apiKey: String
     ): String = (generateResponse(history, apiKey).last() as MentorResponse.Completed).text
 
+    override suspend fun generateReply(history: List<Message>, apiKey: String, options: GenerationOptions): String =
+        (generateResponse(history, apiKey, options).last() as MentorResponse.Completed).text
+
+    override fun generateResponse(history: List<Message>, apiKey: String): Flow<MentorResponse> =
+        generateResponse(history, apiKey, GenerationOptions(model))
+
     override fun generateResponse(
-        history: List<Message>, apiKey: String
+        history: List<Message>, apiKey: String, options: GenerationOptions,
     ): Flow<MentorResponse> = flow {
         if (apiKey.isBlank()) throw ProviderFailure.Authentication
         if (!connectivityChecker.isConnected()) throw ProviderFailure.Offline
 
         val request = withContext(Dispatchers.IO) { GeminiMessageMapper.toRequest(history, imageReader) }
+            .copy(generationConfig = options.toGeminiGenerationConfig())
         val text = StringBuilder()
         var completed = false
 
         client.preparePost(
-            "${baseUrl.trimEnd('/')}/models/$model:streamGenerateContent?alt=sse"
+            "${baseUrl.trimEnd('/')}/models/${options.modelId}:streamGenerateContent?alt=sse"
         ) {
             contentType(ContentType.Application.Json)
             header(HttpHeaders.Accept, "text/event-stream")
@@ -90,7 +98,7 @@ class GeminiStreamingMentorProvider(
                     throw ProviderFailure.ContentBlocked(it)
                 }
                 val candidate = result.candidates.firstOrNull() ?: continue
-                val chunk = candidate.content?.parts?.joinToString("") { it.text }.orEmpty()
+                val chunk = candidate.content?.parts?.filterNot { it.thought }?.joinToString("") { it.text }.orEmpty()
                 if (completed && chunk.isNotEmpty()) throw ProviderFailure.Protocol()
                 text.append(chunk)
                 when (val reason = candidate.finishReason) {

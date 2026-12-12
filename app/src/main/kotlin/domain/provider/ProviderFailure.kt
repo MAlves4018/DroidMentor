@@ -22,6 +22,9 @@ sealed class ProviderFailure(
     /** Local image cannot be read, or request would exceed the inline limit. */
     class LocalAttachment(message: String) : ProviderFailure(message)
 
+    /** Selected conversation model is absent from the locally validated catalog. */
+    data object ModelUnavailable : ProviderFailure("Select an available Gemini model.")
+
     /** The device has no available network connection. */
     data object Offline : ProviderFailure(
         "No network connection available."

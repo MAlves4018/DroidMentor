@@ -8,6 +8,8 @@ import domain.model.Message
 import domain.model.ImageAttachment
 import ui.chat.model.ChatAttachmentUi
 import domain.model.Role
+import domain.provider.GenerationPreferences
+import ui.chat.model.ReasoningLevelUi
 import domain.model.identity.ConversationId
 import domain.model.identity.MessageId
 import java.util.UUID
@@ -63,6 +65,20 @@ class ActiveChatStateHolder(
 
     fun setProviderConfigured(configured: Boolean) {
         state = state.copy(providerConfigured = configured)
+    }
+
+    internal fun setGenerationPreferences(prefs: GenerationPreferences) {
+        state = state.copy(
+            modelId = prefs.options.modelId,
+            availableModelIds = prefs.availableModelIds.orEmpty(),
+            modelSelectionRequired = !prefs.canGenerate,
+            reasoningLevel = ReasoningLevelUi.valueOf(prefs.options.reasoning.name),
+            supportedReasoningLevels = prefs.supportedReasoning.map { ReasoningLevelUi.valueOf(it.name) }.toSet(),
+        )
+    }
+
+    internal fun setReasoningSelectionBusy(busy: Boolean) {
+        state = state.copy(reasoningSelectionBusy = busy)
     }
 
     fun updateStreamingText(text: String) {
@@ -174,6 +190,8 @@ class ActiveChatStateHolder(
                     attachmentDraft = null
                 )
             }
+
+            is ActiveChatAction.ModelSelected -> Unit // Persisted by ActiveChatViewModel.
 
             is ActiveChatAction.ReasoningSelected -> {
                 if (action.level in state.supportedReasoningLevels) {

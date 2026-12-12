@@ -21,6 +21,7 @@ fun ComposerActions(
     onSend: () -> Unit,
     onStop: () -> Unit,
     modifier: Modifier = Modifier,
+    reasoningEnabled: Boolean = true,
 ) {
     Row(
         modifier = modifier.fillMaxWidth(),
@@ -37,6 +38,7 @@ fun ComposerActions(
             selected = reasoningLevel,
             supported = supportedReasoningLevels,
             onSelected = onReasoningSelected,
+            enabled = reasoningEnabled && !isGenerating,
         )
 
         Spacer(modifier = Modifier.weight(1f))

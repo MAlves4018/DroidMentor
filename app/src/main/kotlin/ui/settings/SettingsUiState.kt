@@ -10,6 +10,9 @@ data class SettingsUiState(
     val isLoading: Boolean = false,
     val isSaving: Boolean = false,
     val errorMessage: String? = null,
+    val validationMessage: String? = null,
+    val isValidating: Boolean = false,
 ) {
-    val canSave: Boolean get() = !isLoading && !isSaving && apiKeyDraft.isNotBlank()
+    val canSave: Boolean get() = !isLoading && !isSaving && !confirmRemoveKey && apiKeyDraft.isNotBlank()
+    val canValidate: Boolean get() = apiKeyConfigured && !isLoading && !isSaving && apiKeyDraft.isBlank() && !confirmRemoveKey
 }

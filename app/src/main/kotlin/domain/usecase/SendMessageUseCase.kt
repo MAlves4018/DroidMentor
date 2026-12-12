@@ -9,43 +9,18 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
 
-/**
- * A single stateless provider request.
- * Conversation writes remain in the chat state holder.
- */
+/** Stateless request: snapshot BYOK, model and reasoning once per invocation/collection. */
 class SendMessageUseCase(
     private val provider: MentorProvider,
     private val settings: SettingsRepository,
 ) {
-
-    // Existing complete-response operation.
-    suspend operator fun invoke(
-        history: List<Message>
-    ): String {
-        return provider.generateReply(
-            history = history,
-            apiKey = requireApiKey()
-        )
+    suspend operator fun invoke(history: List<Message>, conversationId: String? = null): String {
+        val config = settings.getProviderConfiguration(conversationId) ?: throw ProviderFailure.Authentication
+        return provider.generateReply(history, config.apiKey, config.options)
     }
 
-    // Provider-independent response events.
-    fun generateResponse(
-        history: List<Message>
-    ): Flow<MentorResponse> = flow {
-
-        val key = requireApiKey()
-
-        emitAll(
-            provider.generateResponse(
-                history = history,
-                apiKey = key
-            )
-        )
-    }
-
-    private suspend fun requireApiKey(): String {
-        return settings.getApiKey()
-            ?.takeIf { it.isNotBlank() }
-            ?: throw ProviderFailure.Authentication
+    fun generateResponse(history: List<Message>, conversationId: String? = null): Flow<MentorResponse> = flow {
+        val config = settings.getProviderConfiguration(conversationId) ?: throw ProviderFailure.Authentication
+        emitAll(provider.generateResponse(history, config.apiKey, config.options))
     }
 }

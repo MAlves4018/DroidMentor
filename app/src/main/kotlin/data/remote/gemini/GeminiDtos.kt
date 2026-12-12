@@ -14,7 +14,8 @@ data class GeminiGenerateContentRequest(
     @SerialName("system_instruction")
     val systemInstruction: GeminiContent,
 
-    val contents: List<GeminiContent>
+    val contents: List<GeminiContent>,
+    val generationConfig: GeminiGenerationConfig? = null,
 )
 
 /**
@@ -36,6 +37,7 @@ data class GeminiContent(
 data class GeminiPart(
     val text: String = "",
     @SerialName("inline_data") val inlineData: GeminiInlineData? = null,
+    val thought: Boolean = false,
 )
 
 @Serializable

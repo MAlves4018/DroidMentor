@@ -30,11 +30,13 @@ fun ApiKeyField(
     onValueChange: (String) -> Unit,
         onToggleReveal: () -> Unit,
     modifier: Modifier = Modifier,
+    enabled: Boolean = true,
 ) {
     Column(modifier = modifier) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             BasicTextField(
                 value = value,
+                enabled = enabled,
                 onValueChange = onValueChange,
                 singleLine = true,
                 modifier = Modifier.weight(1f).padding(vertical = 12.dp)
@@ -56,7 +58,7 @@ fun ApiKeyField(
                     inner()
                 },
             )
-            TextButton(onClick = onToggleReveal) { Text(if (revealed) "Hide" else "Show") }
+            TextButton(onClick = onToggleReveal, enabled = enabled) { Text(if (revealed) "Hide" else "Show") }
         }
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
     }

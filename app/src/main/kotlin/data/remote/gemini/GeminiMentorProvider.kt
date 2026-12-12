@@ -4,6 +4,10 @@ package data.remote.gemini
 import domain.model.Message
 import domain.model.ImageAttachment
 import domain.provider.MentorProvider
+import domain.provider.GenerationOptions
+import domain.provider.MentorResponse
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flow
 import domain.provider.ProviderFailure
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
@@ -67,9 +71,17 @@ class GeminiMentorProvider(
      * @throws ProviderFailure when the request fails.
      * @throws CancellationException when cancelled.
      */
+    override suspend fun generateReply(history: List<Message>, apiKey: String): String =
+        generateReply(history, apiKey, GenerationOptions(model))
+
+    override fun generateResponse(history: List<Message>, apiKey: String, options: GenerationOptions): Flow<MentorResponse> = flow {
+        emit(MentorResponse.Completed(generateReply(history, apiKey, options)))
+    }
+
     override suspend fun generateReply(
         history: List<Message>,
-        apiKey: String
+        apiKey: String,
+        options: GenerationOptions,
     ): String {
 
         if (apiKey.isBlank()) {
@@ -81,10 +93,11 @@ class GeminiMentorProvider(
         }
 
         val request = withContext(Dispatchers.IO) { GeminiMessageMapper.toRequest(history, imageReader) }
+            .copy(generationConfig = options.toGeminiGenerationConfig())
 
         return try {
             val response = client.post(
-                "${baseUrl.trimEnd('/')}/models/$model:generateContent"
+                "${baseUrl.trimEnd('/')}/models/${options.modelId}:generateContent"
             ) {
                 contentType(ContentType.Application.Json)
                 header("x-goog-api-key", apiKey)
@@ -157,6 +170,7 @@ class GeminiMentorProvider(
 
         val text = candidate.content
             ?.parts
+            ?.filterNot { it.thought }
             ?.joinToString(separator = "") { it.text }
             ?.trim()
 

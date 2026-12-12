@@ -40,6 +40,11 @@ fun ChatComposer(
     onStop: () -> Unit,
     modifier: Modifier = Modifier,
     imageBusy: Boolean = false,
+    reasoningEnabled: Boolean = true,
+    modelId: String? = null,
+    availableModelIds: Set<String> = emptySet(),
+    modelSelectionRequired: Boolean = false,
+    onModelSelected: (String) -> Unit = {},
 ) {
     val composerShape = RoundedCornerShape(DroidMentorUiTokens.ComposerRadius)
 
@@ -70,6 +75,13 @@ fun ChatComposer(
                 )
             }
 
+            if (modelId != null) ConversationModelSelector(
+                modelId = modelId,
+                availableModelIds = availableModelIds,
+                selectionRequired = modelSelectionRequired,
+                enabled = reasoningEnabled && !isGenerating,
+                onSelected = onModelSelected,
+            )
             MessageTextField(
                 value = draft,
                 onValueChange = onDraftChange,
@@ -87,6 +99,7 @@ fun ChatComposer(
                 reasoningLevel = reasoningLevel,
                 onAttachClick = onAttachClick,
                 onReasoningSelected = onReasoningSelected,
+                reasoningEnabled = reasoningEnabled,
                 onSend = onSend,
                 onStop = onStop,
             )
