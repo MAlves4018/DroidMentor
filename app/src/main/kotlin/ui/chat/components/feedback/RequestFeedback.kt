@@ -51,10 +51,10 @@ fun RequestFeedback(
 
         state.requestState is ChatRequestState.Stopped -> InlineNotice(
             title = "Response stopped",
-            message = "You can change the prompt or send another message.",
+            message = "Retry this message or send another one.",
             kind = NoticeKind.STOPPED,
-            actionLabel = "Dismiss",
-            onAction = onDismiss,
+            actionLabel = "Retry",
+            onAction = onRetry,
             modifier = feedbackModifier,
         )
 

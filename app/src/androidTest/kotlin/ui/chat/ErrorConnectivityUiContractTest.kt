@@ -83,6 +83,17 @@ class ErrorConnectivityUiContractTest {
     }
 
     @Test
+    fun stoppedResponseOffersRetryAndKeepsNewMessageAvailable() {
+        val actions = mutableListOf<ActiveChatAction>()
+        display(ActiveChatUiState(draft = "A different question", requestState = ChatRequestState.Stopped), actions)
+
+        composeRule.onNodeWithText("Response stopped").assertExists()
+        composeRule.onNodeWithTag(ActiveChatTestTags.SEND_ACTION).assertIsEnabled()
+        composeRule.onNodeWithText("Retry").performClick()
+        composeRule.runOnIdle { assertEquals(listOf(ActiveChatAction.RetryClicked), actions) }
+    }
+
+    @Test
     fun localStorageFailureIsNotMisrepresentedAsGeminiFailure() {
         val actions = mutableListOf<ActiveChatAction>()
         display(ActiveChatUiState(requestState = ChatRequestState.Error(ChatErrorKind.LOCAL_STORAGE)), actions)

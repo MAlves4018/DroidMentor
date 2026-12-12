@@ -1,5 +1,6 @@
 package data.remote.gemini
 
+import domain.model.ImageAttachment
 import domain.model.Message
 import domain.model.Role
 import domain.model.identity.MessageId
@@ -39,12 +40,14 @@ class GeminiMessageMapperTest {
         id: String,
         role: Role,
         content: String,
-        sequence: Long
+        sequence: Long,
+        attachment: ImageAttachment? = null,
     ): Message = Message(
         id = MessageId(id),
         role = role,
         content = content,
-        sequence = sequence
+        sequence = sequence,
+        attachment = attachment,
     )
 
     @Test
@@ -110,6 +113,46 @@ class GeminiMessageMapperTest {
             listOf("First", "Second", "Third"),
             request.contents.map { it.parts[0].text }
         )
+    }
+
+    @Test
+    fun `consecutive roles become ordered multipart turns without changing history`() {
+        val image = ImageAttachment(
+            id = "01234567-89ab-cdef-0123-456789abcdef",
+            displayName = "Photo",
+            mimeType = "image/png",
+            byteCount = 3,
+            sha256 = "0".repeat(64),
+            width = 1,
+            height = 1,
+        )
+        val secondImage = image.copy(id = "01234567-89ab-cdef-0123-456789abcde0", mimeType = "image/jpeg")
+        val history = listOf(
+            message("5", Role.MODEL, "Second reply", 4),
+            message("1", Role.USER, "First question", 0, image),
+            message("3", Role.USER, "Follow-up", 2),
+            message("2", Role.USER, "", 1, secondImage),
+            message("4", Role.MODEL, "First reply", 3),
+            message("6", Role.USER, "Next question", 5),
+        )
+        val request = GeminiMessageMapper.toRequest(history) {
+            if (it == image) byteArrayOf(1, 2, 3) else byteArrayOf(4, 5, 6)
+        }
+
+        assertEquals(
+            listOf(
+                GeminiContent("user", listOf(
+                    GeminiPart(text = "First question"),
+                    GeminiPart(inlineData = GeminiInlineData("image/png", "AQID")),
+                    GeminiPart(inlineData = GeminiInlineData("image/jpeg", "BAUG")),
+                    GeminiPart(text = "Follow-up"),
+                )),
+                GeminiContent("model", listOf(GeminiPart(text = "First reply"), GeminiPart(text = "Second reply"))),
+                GeminiContent("user", listOf(GeminiPart(text = "Next question"))),
+            ),
+            request.contents,
+        )
+        assertEquals(listOf(4L, 0L, 2L, 1L, 3L, 5L), history.map { it.sequence })
     }
 
     @Test

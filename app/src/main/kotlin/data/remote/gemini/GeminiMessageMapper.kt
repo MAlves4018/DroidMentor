@@ -33,8 +33,8 @@ object GeminiMessageMapper {
      * Converts the complete conversation history into
      * a Gemini generateContent request.
      *
-     * Messages are sorted by sequence to guarantee
-     * chronological order.
+     * Messages are sorted by sequence. Adjacent messages with the same role
+     * share one Gemini turn, with their parts kept in chronological order.
      */
     @OptIn(ExperimentalEncodingApi::class)
     fun toRequest(
@@ -49,24 +49,29 @@ object GeminiMessageMapper {
             } + 8192L
             if (bytes > 16_000_000L) throw ProviderFailure.LocalAttachment("Image history exceeds request limit")
         }
-        val contents = history
-            .sortedBy { it.sequence }
-            .map { message ->
-                GeminiContent(
-                    role = message.role.toGeminiRole(),
-                    parts = buildList {
-                        if (message.content.isNotBlank()) add(GeminiPart(text = message.content))
-                        message.attachment?.let { attachment ->
-                            val bytes = try {
-                                requireNotNull(imageReader)(attachment).also { require(it.size.toLong() == attachment.byteCount) }
-                            } catch (cancelled: CancellationException) { throw cancelled }
-                            catch (_: Exception) { throw ProviderFailure.LocalAttachment("Image is missing or unreadable") }
-                            add(GeminiPart(inlineData = GeminiInlineData(attachment.mimeType,
-                                Base64.Default.encode(bytes))))
-                        }
+        val contents = buildList<GeminiContent> {
+            var parts = mutableListOf<GeminiPart>()
+            for (message in history.sortedBy { it.sequence }) {
+                val role = message.role.toGeminiRole()
+                if (lastOrNull()?.role != role) {
+                    parts = mutableListOf()
+                    add(GeminiContent(role = role, parts = parts))
+                }
+                if (message.content.isNotBlank()) parts.add(GeminiPart(text = message.content))
+                message.attachment?.let { attachment ->
+                    val bytes = try {
+                        requireNotNull(imageReader)(attachment).also { require(it.size.toLong() == attachment.byteCount) }
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (_: Exception) {
+                        throw ProviderFailure.LocalAttachment("Image is missing or unreadable")
                     }
-                )
+                    parts.add(
+                        GeminiPart(inlineData = GeminiInlineData(attachment.mimeType, Base64.Default.encode(bytes)))
+                    )
+                }
             }
+        }
 
         return GeminiGenerateContentRequest(
             systemInstruction = GeminiContent(

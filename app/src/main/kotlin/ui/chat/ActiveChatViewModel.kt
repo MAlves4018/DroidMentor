@@ -399,8 +399,7 @@ class ActiveChatViewModel(
         if (
             stateHolder.isPersisting ||
             uiState.value.editState !is MessageEditState.None ||
-            saveJob?.isActive == true ||
-            requestJob?.isCompleted == false
+            saveJob?.isActive == true
         ) return
 
         if (
@@ -410,6 +409,17 @@ class ActiveChatViewModel(
         ) return
 
         val id = pendingUserId ?: return
+        val previousRequest = requestJob
+        if (previousRequest?.isCompleted == false) {
+            if (uiState.value.requestState !is ChatRequestState.Stopped) return
+            // Reserve the action while Stop finishes, then recheck the current chat state.
+            saveJob = viewModelScope.launch {
+                previousRequest.join()
+                saveJob = null
+                retry()
+            }
+            return
+        }
 
         requestReply(id)
     }
